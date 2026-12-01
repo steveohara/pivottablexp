@@ -70,7 +70,8 @@
 			tipOrderByTotalUp: "按合计排序，从低到高",
 			tipOrderByTotalDown: "按合计排序，从高到低",
 			tipOrderChange: "点击以更改排序",
-			tipToggleControls: "显示/隐藏控件"
+			tipToggleControls: "显示/隐藏控件",
+			tipRowTotals: "仅显示合计满足表达式的行"
 		},
 		aggregators: {
 			频数: tpl.count(frFmtInt),

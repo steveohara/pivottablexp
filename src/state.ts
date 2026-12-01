@@ -15,6 +15,7 @@ const stateKeys = [
   "exclusions",
   "inclusions",
   "expressions",
+  "rowTotalsExpression",
   "aggregatorName",
   "rendererName",
 ] as const;

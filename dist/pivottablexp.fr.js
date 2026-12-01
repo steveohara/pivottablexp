@@ -68,7 +68,8 @@
 			tipOrderByTotalUp: "trié par total, du plus petit au plus grand",
 			tipOrderByTotalDown: "trié par total, du plus grand au plus petit",
 			tipOrderChange: "Cliquer pour changer le tri",
-			tipToggleControls: "Afficher ou masquer les contrôles"
+			tipToggleControls: "Afficher ou masquer les contrôles",
+			tipRowTotals: "Afficher uniquement les lignes dont le total respecte l'expression"
 		},
 		aggregators: {
 			Nombre: tpl.count(frFmtInt),

@@ -25,6 +25,7 @@ export const enLocaleStrings: LocaleStrings = {
   tipOrderByTotalDown: "sorted by total, high to low",
   tipOrderChange: "Click to change the order",
   tipToggleControls: "Show/hide the controls",
+  tipRowTotals: "Show only the rows whose total passes the expression",
   totals: "Totals", // for table renderer
   vs: "vs", // for gchart renderer
   by: "by", // for gchart renderer

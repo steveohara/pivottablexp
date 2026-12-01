@@ -42,6 +42,7 @@ $.pivotUtilities.locales.cs = {
     tipOrderByTotalDown: "seřazeno podle součtu, od nejvyššího po nejnižší",
     tipOrderChange: "Kliknutím změníte řazení",
     tipToggleControls: "Zobrazit/skrýt ovládací prvky",
+    tipRowTotals: "Zobrazit jen řádky, jejichž celková hodnota splňuje výraz",
   },
 
   aggregators: {

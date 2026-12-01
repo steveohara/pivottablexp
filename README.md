@@ -34,7 +34,7 @@ Thanks to Nicolas Kruchten, Datacratic and the other contributors to PivotTable.
 * **jQuery 4 ready.** The code no longer uses `.bind()`, `$.isFunction`, `$.isArray` or `$.isNumeric`, which jQuery 4 removed. jQuery is now a peer dependency (`>=1.9`) rather than a dependency.
 * **New features.** `sortAttributes` and `storageKey` options for `pivotUI()`, and a new `pivotViewer()` plugin that remembers the state of the table, saves a page with its state embedded, adds keyboard shortcuts and fits the table to the window. See [`pivotUI()`](#pivotui) and [`pivotViewer()`](#pivotviewer).
 * **An optional modern look.** `dist/pivottablexp.modern.css` restyles the interface, the table and the charts, with a dark theme, tokens you can change and a few modern touches. It is a separate file: pages that do not include it look as they always did. See [The modern look](#the-modern-look).
-* **Filter by expression.** Type a test such as `>= 30 and < 50` or `starts with a` in a filter box instead of ticking values one at a time. See [Filtering with an expression](#filtering-with-an-expression).
+* **Filter by expression.** Type a test such as `>= 30 and < 50` or `starts with a` in a filter box instead of ticking values one at a time, or hide the rows whose Totals value fails a test. See [Filtering with an expression](#filtering-with-an-expression) and [Filtering the rows by their total](#filtering-the-rows-by-their-total).
 * **A keyboard-friendly filter box.** The arrow beside an attribute is now a button you can Tab to, and the filter box closes with Esc. See [The filter box and the keyboard](#the-filter-box-and-the-keyboard).
 * **Changes to `dist/`.** The core also ships as an ES module (`pivottablexp.mjs`). New files are `pivottablexp.viewer.js`, `pivottablexp.viewer.css`, `pivottablexp.modern.css` and `types/`. The test bundle `pivot_spec.js` is no longer built. The locale sources moved from `locales/` to `src/locales/`, and the stylesheets from `dist/` to `src/css/`.
 * **Small behaviour changes.** The built-in aggregators keep their state private, so code that read a field such as `.count` or `.sum` from an aggregator needs changing. The filter checkboxes are set with the `checked` property rather than the attribute.
@@ -244,7 +244,8 @@ Two additional `pivotUI()` options (not in PivotTable.js):
 
 * `sortAttributes: true` sorts the attribute names, so the dropdowns for aggregator inputs are in alphabetical order rather than in the order of the first record.
 * `expressions: {Age: ">= 30 and < 50"}` starts with filter expressions already applied, by attribute name. The default is none. See [Filtering with an expression](#filtering-with-an-expression). An expression that cannot be read, or that names an attribute the data does not have, is reported to the console and ignored.
-* `storageKey: "some key"` saves the UI state (rows, cols, vals, filters, expressions, renderer, aggregator and sort orders) to `localStorage` on every refresh and restores it on the next call. Saved state wins over the options passed in. `$.pivotUtilities.clearSavedState(key)` forgets it.
+* `rowTotalsExpression: ">= 100"` starts with the rows filtered by the value of the Totals column. The default is `""` (no filter). See [Filtering the rows by their total](#filtering-the-rows-by-their-total).
+* `storageKey: "some key"` saves the UI state (rows, cols, vals, filters, expressions, the Totals filter, renderer, aggregator and sort orders) to `localStorage` on every refresh and restores it on the next call. Saved state wins over the options passed in. `$.pivotUtilities.clearSavedState(key)` forgets it.
 
 ### The filter box and the keyboard
 
@@ -272,6 +273,7 @@ The buttons and icons of the interface have tooltips (the `title` attribute), an
 | Apply | `tipApply` | `Apply the filter and close` |
 | Cancel | `tipCancel` | `Discard the changes and close` |
 | The sort arrow of the rows or the columns | `tipRows` or `tipColumns`, then one of `tipOrderByName`, `tipOrderByTotalUp` and `tipOrderByTotalDown`, then `tipOrderChange` | `Rows: sorted by name, A to Z` and, on a second line, `Click to change the order`. It follows the order as it changes. |
+| The Totals box beside the aggregator | `tipRowTotals` (its label is `totals`, as in the table) | `Show only the rows whose total passes the expression` |
 | The arrow that shows or hides the controls ([`pivotViewer()`](#pivotviewer)) | `tipToggleControls` | `Show/hide the controls` |
 
 The arrow beside an attribute and the sort arrows have the same text as their accessible name (`aria-label`), since a symbol alone says nothing to a screen reader. The tooltips of the translations in `src/locales/` were written for this change and have not been checked by native speakers, so corrections are welcome.
@@ -382,6 +384,26 @@ $("#output").pivotUI(data, {
 * An expression that cannot be read, is not text, or names an attribute the data does not have is reported to the console and ignored. The table still shows.
 * The expressions in force are in the `expressions` property of the configuration given to `onRefresh`. They are saved with `storageKey` and by [`pivotViewer()`](#pivotviewer), and restored with them.
 * Expressions are text, and nothing is passed to `eval` or `Function`, so an expression cannot run code. The words and the error messages are in English in every locale.
+
+### Filtering the rows by their total
+
+Beside the aggregator there is a **Totals** box. Type an expression in it, press `Enter` (or click away), and the rows whose value in the **Totals column** does not pass it are left out. This is the value the table shows at the end of each row, so it follows the aggregator: with Count it is the number of records, with Sum it is the sum, and so on. It is compared as the number itself, not the text with its formatting.
+
+* **The same words as the other expressions** (`>= 100`, `between 10 and 50`, `in (3, 6)`, `not (< 5)`, and so on). See [Filtering with an expression](#filtering-with-an-expression) for all of them.
+* **Whole rows.** A row is shown with all its cells, or not at all. With more than one row attribute, the total of each full row is tested (each line of the table).
+* **The totals are worked out again.** The totals of the columns and the grand total count only the rows that are shown, so they add up to what you can see. The other filters (ticked values and the expressions of the attributes) apply first, so the totals tested are the ones after them.
+* **Any renderer.** It filters what is drawn, so the table, the heatmaps, the charts and the exports all show the same rows.
+* **Nothing to test without rows.** While no attribute is in the rows, there is no Totals column to filter, and the box does nothing. It keeps its text for when there is.
+* **A mistake is explained.** An expression that cannot be read is shown under the box and nothing changes until it can be read. `Esc` takes back what was typed and not applied. Emptying the box brings every row back.
+* **It is part of the state.** It is in the `rowTotalsExpression` property of the configuration given to `onRefresh`, and is saved and restored with `storageKey` and by [`pivotViewer()`](#pivotviewer).
+* **Columns are not filtered.** Only the Totals column (the total of each row) can be tested. The Totals row is not.
+
+```javascript
+$("#output").pivotUI(data, {
+    rows: ["Province"],
+    rowTotalsExpression: ">= 10"      // only the provinces with at least 10
+});
+```
 
 ### `pivotViewer()`
 

@@ -42,6 +42,7 @@ $.pivotUtilities.locales.es = {
     tipOrderByTotalDown: "ordenado por total, de mayor a menor",
     tipOrderChange: "Haga clic para cambiar el orden",
     tipToggleControls: "Mostrar u ocultar los controles",
+    tipRowTotals: "Mostrar solo las filas cuyo total cumple la expresión",
   },
 
   aggregators: {

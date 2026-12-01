@@ -11,6 +11,7 @@ export type ValuePredicate = (value: Value) => boolean;
  * Reads a filter expression and returns the function that tests a value against it, or null when the
  * text is empty (nothing to filter). Throws an ExpressionError when the text cannot be read.
  *
+ * @param text Expression to parse
  * @param sorter orders values for <, <=, > and >= when they are not numbers (default: naturalSort)
  */
 export declare function parseExpression(text: string, sorter?: Sorter): ValuePredicate | null;

@@ -283,6 +283,55 @@
     }
   }
 
+  /* ---------- The filter on the Totals column ---------- */
+
+  .pvtUi .pvtVals .pvtRowTotalsBox {
+    margin: 8px 0 0;
+    text-align: left;
+
+    label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pvtRowTotalsLabel {
+      flex: none;
+      margin: 0;
+      color: var(--pvt-muted);
+      font-size: 0.8em;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    input.pvtRowTotalsExpression {
+      flex: 1;
+      min-width: 0;
+      box-sizing: border-box;
+
+      &[aria-invalid="true"] {
+        border-color: var(--pvt-danger);
+      }
+    }
+
+    /* the reason is written out, so the red is not the only sign */
+    .pvtRowTotalsError {
+      /* wraps inside the width the aggregator gives the cell, and never makes the panel wider */
+      width: 0;
+      min-width: calc(100% - 4px);
+      white-space: normal; /* the cell it is in does not wrap */
+      margin: 6px 2px 0;
+      color: var(--pvt-danger);
+      font-size: 0.93em;
+      line-height: 1.35;
+
+      &:empty {
+        display: none;
+      }
+    }
+  }
+
   /* ---------- The filter box ---------- */
 
   .pvtUi .pvtFilterBox {

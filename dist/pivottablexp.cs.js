@@ -68,7 +68,8 @@
 			tipOrderByTotalUp: "seřazeno podle součtu, od nejnižšího po nejvyšší",
 			tipOrderByTotalDown: "seřazeno podle součtu, od nejvyššího po nejnižší",
 			tipOrderChange: "Kliknutím změníte řazení",
-			tipToggleControls: "Zobrazit/skrýt ovládací prvky"
+			tipToggleControls: "Zobrazit/skrýt ovládací prvky",
+			tipRowTotals: "Zobrazit jen řádky, jejichž celková hodnota splňuje výraz"
 		},
 		aggregators: {
 			Počet: tpl.count(csFmtInt),

@@ -68,7 +68,8 @@
 			tipOrderByTotalUp: "ordinato per totale, dal più basso al più alto",
 			tipOrderByTotalDown: "ordinato per totale, dal più alto al più basso",
 			tipOrderChange: "Fai clic per cambiare l'ordinamento",
-			tipToggleControls: "Mostra o nascondi i controlli"
+			tipToggleControls: "Mostra o nascondi i controlli",
+			tipRowTotals: "Mostra solo le righe il cui totale soddisfa l'espressione"
 		},
 		aggregators: {
 			Numero: tpl.count(frFmtInt),

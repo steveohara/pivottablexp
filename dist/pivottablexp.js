@@ -653,6 +653,7 @@
 			tipOrderByTotalDown: "sorted by total, high to low",
 			tipOrderChange: "Click to change the order",
 			tipToggleControls: "Show/hide the controls",
+			tipRowTotals: "Show only the rows whose total passes the expression",
 			totals: "Totals",
 			vs: "vs",
 			by: "by"
@@ -695,6 +696,7 @@
 	// src/pivotdata.ts
 	var KEY_SEPARATOR = String.fromCharCode(0);
 	var isJQuery = (x) => x instanceof jquery.default;
+	/** The text a row or column key is stored under (the keys of rowTotals and colTotals) */
 	var flatten = (key) => key.join(KEY_SEPARATOR);
 	/**
 	* Data Model class: accumulates the records into a tree of aggregators,
@@ -891,6 +893,7 @@
 		"exclusions",
 		"inclusions",
 		"expressions",
+		"rowTotalsExpression",
 		"aggregatorName",
 		"rendererName"
 	];
@@ -1238,6 +1241,7 @@
 	* Reads a filter expression and returns the function that tests a value against it, or null when the
 	* text is empty (nothing to filter). Throws an ExpressionError when the text cannot be read.
 	*
+	* @param text Expression to parse
 	* @param sorter orders values for <, <=, > and >= when they are not numbers (default: naturalSort)
 	*/
 	function parseExpression(text, sorter = naturalSort) {
@@ -1308,6 +1312,24 @@
 			}
 		}
 		return applied;
+	}
+	/**
+	* Reads the "rowTotalsExpression" option. Text that is not an expression is reported to the console
+	* and left out, so a bad stored state never stops the table from showing.
+	*/
+	function readRowTotals(opts) {
+		const text = typeof opts.rowTotalsExpression === "string" ? opts.rowTotalsExpression.trim() : "";
+		if (text === "") return null;
+		try {
+			const test = parseExpression(text);
+			return test ? {
+				text,
+				test
+			} : null;
+		} catch (e) {
+			console.error(`Ignoring the filter expression of the Totals column: ${e.message}`);
+			return null;
+		}
 	}
 	var openBoxes = [];
 	var listeningForDismissal = false;
@@ -1557,7 +1579,8 @@
 			showUI: true,
 			filter: () => true,
 			sorters: {},
-			expressions: {}
+			expressions: {},
+			rowTotalsExpression: ""
 		};
 		const localeStrings = jquery.default.extend(true, {}, locales.en.localeStrings, locales[locale].localeStrings);
 		const localeDefaults = {
@@ -1571,6 +1594,7 @@
 			opts = jquery.default.extend(true, {}, localeDefaults, jquery.default.extend({}, defaults, inputOpts, savedState));
 		} else opts = existingOpts;
 		try {
+			var _rowTotals$text;
 			const attrValues = {};
 			const materializedInput = [];
 			let recordsProcessed = 0;
@@ -1590,6 +1614,7 @@
 				recordsProcessed++;
 			});
 			const expressions = readExpressions(opts, attrValues);
+			let rowTotals = readRowTotals(opts);
 			const uiTable = (0, jquery.default)("<table>", { class: "pvtUi" }).attr("cellpadding", 5);
 			const rendererControl = (0, jquery.default)("<td>").addClass("pvtUiCell");
 			const renderer = (0, jquery.default)("<select>").addClass("pvtRenderer").appendTo(rendererControl).on("change", () => refresh());
@@ -1644,7 +1669,52 @@
 			};
 			const rowOrderArrow = orderArrow("pvtRowOrder", opts.rowOrder, "rows", "rowSymbol");
 			const colOrderArrow = orderArrow("pvtColOrder", opts.colOrder, "cols", "colSymbol");
-			(0, jquery.default)("<td>").addClass("pvtVals pvtUiCell").appendTo(tr1).append(aggregator).append(rowOrderArrow).append(colOrderArrow).append((0, jquery.default)("<br>"));
+			const totalsTip = opts.localeStrings.tipRowTotals;
+			const totalsInput = (0, jquery.default)("<input>", { type: "text" }).addClass("pvtRowTotalsExpression").attr({
+				placeholder: opts.localeStrings.expressionPlaceholder,
+				autocomplete: "off",
+				spellcheck: "false",
+				title: totalsTip,
+				"aria-label": totalsTip
+			}).val((_rowTotals$text = rowTotals === null || rowTotals === void 0 ? void 0 : rowTotals.text) !== null && _rowTotals$text !== void 0 ? _rowTotals$text : "");
+			const totalsError = (0, jquery.default)("<div>").addClass("pvtRowTotalsError").attr("role", "alert");
+			const totalsBox = (0, jquery.default)("<div>").addClass("pvtRowTotalsBox").append((0, jquery.default)("<label>").append((0, jquery.default)("<span>").addClass("pvtRowTotalsLabel").html(opts.localeStrings.totals), totalsInput), totalsError);
+			const applyRowTotals = () => {
+				var _rowTotals$text2;
+				const typed = String(totalsInput.val()).trim();
+				let test;
+				try {
+					test = parseExpression(typed);
+				} catch (e) {
+					totalsError.text(e.message);
+					totalsInput.attr("aria-invalid", "true");
+					return;
+				}
+				totalsError.text("");
+				totalsInput.removeAttr("aria-invalid").val(typed);
+				if (typed === ((_rowTotals$text2 = rowTotals === null || rowTotals === void 0 ? void 0 : rowTotals.text) !== null && _rowTotals$text2 !== void 0 ? _rowTotals$text2 : "")) return;
+				rowTotals = test ? {
+					text: typed,
+					test
+				} : null;
+				refresh();
+			};
+			totalsInput.on("input", () => {
+				totalsError.text("");
+				totalsInput.removeAttr("aria-invalid");
+			}).on("change", applyRowTotals).on("keydown", (e) => {
+				var _rowTotals$text3;
+				if (isEnter(e)) {
+					e.preventDefault();
+					applyRowTotals();
+				} else if (isEscape(e) && String(totalsInput.val()) !== ((_rowTotals$text3 = rowTotals === null || rowTotals === void 0 ? void 0 : rowTotals.text) !== null && _rowTotals$text3 !== void 0 ? _rowTotals$text3 : "")) {
+					var _rowTotals$text4;
+					e.preventDefault();
+					totalsInput.val((_rowTotals$text4 = rowTotals === null || rowTotals === void 0 ? void 0 : rowTotals.text) !== null && _rowTotals$text4 !== void 0 ? _rowTotals$text4 : "").removeAttr("aria-invalid");
+					totalsError.text("");
+				}
+			});
+			(0, jquery.default)("<td>").addClass("pvtVals pvtUiCell").appendTo(tr1).append(aggregator).append(rowOrderArrow).append(colOrderArrow).append((0, jquery.default)("<br>")).append(totalsBox);
 			(0, jquery.default)("<td>").addClass("pvtAxisContainer pvtHorizList pvtCols pvtUiCell").appendTo(tr1);
 			const tr2 = (0, jquery.default)("<tr>").appendTo(uiTable);
 			tr2.append((0, jquery.default)("<td>").addClass("pvtAxisContainer pvtRows pvtUiCell").attr("valign", "top"));
@@ -1661,7 +1731,7 @@
 			if (!opts.showUI) el.find(".pvtUiCell").hide();
 			let initialRender = true;
 			const refreshDelayed = () => {
-				var _opts$aggregators$agg, _opts$onRefresh;
+				var _opts$aggregators$agg, _rowTotals$text5, _opts$onRefresh;
 				const subopts = {
 					derivedAttributes: opts.derivedAttributes,
 					localeStrings: opts.localeStrings,
@@ -1687,13 +1757,10 @@
 						if ((0, jquery.default)(this).val() !== "") vals.push((0, jquery.default)(this).val());
 					}
 				});
-				if (numInputsToProcess !== 0) {
-					const pvtVals = el.find(".pvtVals");
-					for (let x = 0; x < numInputsToProcess; x++) {
-						const newDropdown = (0, jquery.default)("<select>").addClass("pvtAttrDropdown").append((0, jquery.default)("<option>")).on("change", () => refresh());
-						for (const attr of shownInAggregators) newDropdown.append((0, jquery.default)("<option>").val(attr).text(attr));
-						pvtVals.append(newDropdown);
-					}
+				if (numInputsToProcess !== 0) for (let x = 0; x < numInputsToProcess; x++) {
+					const newDropdown = (0, jquery.default)("<select>").addClass("pvtAttrDropdown").append((0, jquery.default)("<option>")).on("change", () => refresh());
+					for (const attr of shownInAggregators) newDropdown.append((0, jquery.default)("<option>").val(attr).text(attr));
+					totalsBox.before(newDropdown);
 				}
 				if (initialRender) {
 					vals = opts.vals;
@@ -1731,6 +1798,18 @@
 					for (const [attr, test] of expressionTests) if (!test(record[attr])) return false;
 					return true;
 				};
+				if (rowTotals && subopts.rows.length > 0) {
+					const { test } = rowTotals;
+					const baseFilter = subopts.filter;
+					const probe = new opts.dataClass(materializedInput, subopts);
+					const hidden = /* @__PURE__ */ new Set();
+					for (const rowKey of probe.getRowKeys()) if (!test(probe.getAggregator(rowKey, []).value())) hidden.add(flatten(rowKey));
+					const rowAttrs = subopts.rows;
+					subopts.filter = (record) => baseFilter(record) && !hidden.has(flatten(rowAttrs.map((a) => {
+						var _record$a;
+						return (_record$a = record[a]) !== null && _record$a !== void 0 ? _record$a : "null";
+					})));
+				}
 				pivotTable.pivot(materializedInput, subopts);
 				const pivotUIOptions = jquery.default.extend({}, opts, {
 					cols: subopts.cols,
@@ -1741,6 +1820,7 @@
 					exclusions,
 					inclusions,
 					expressions: Object.fromEntries([...expressions].map(([attr, { text }]) => [attr, text])),
+					rowTotalsExpression: (_rowTotals$text5 = rowTotals === null || rowTotals === void 0 ? void 0 : rowTotals.text) !== null && _rowTotals$text5 !== void 0 ? _rowTotals$text5 : "",
 					inclusionsInfo: inclusions,
 					aggregatorName,
 					rendererName: renderer.val()

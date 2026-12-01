@@ -21,7 +21,8 @@ const KEY_SEPARATOR = String.fromCharCode(0);
 const isJQuery = (x: unknown): x is JQuery =>
   x instanceof ($ as unknown as new (...args: never[]) => object);
 
-const flatten = (key: Key): string => key.join(KEY_SEPARATOR);
+/** The text a row or column key is stored under (the keys of rowTotals and colTotals) */
+export const flatten = (key: Key): string => key.join(KEY_SEPARATOR);
 
 /**
  * Data Model class: accumulates the records into a tree of aggregators,

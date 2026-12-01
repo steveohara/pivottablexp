@@ -1,7 +1,7 @@
 import $ from "jquery";
 import { parseExpression, type ValuePredicate } from "./expression";
 import { locales } from "./locales";
-import { PivotData } from "./pivotdata";
+import { flatten, PivotData } from "./pivotdata";
 import { loadState, saveState } from "./state";
 import type {
   LocaleStrings,
@@ -102,6 +102,22 @@ function readExpressions(opts: ResolvedOptions, attrValues: AttrValues) {
     }
   }
   return applied;
+}
+
+/**
+ * Reads the "rowTotalsExpression" option. Text that is not an expression is reported to the console
+ * and left out, so a bad stored state never stops the table from showing.
+ */
+function readRowTotals(opts: ResolvedOptions): AppliedExpression | null {
+  const text = typeof opts.rowTotalsExpression === "string" ? opts.rowTotalsExpression.trim() : "";
+  if (text === "") return null;
+  try {
+    const test = parseExpression(text);
+    return test ? { text, test } : null;
+  } catch (e) {
+    console.error(`Ignoring the filter expression of the Totals column: ${(e as Error).message}`);
+    return null;
+  }
 }
 
 /** A filter box that is open. Escape cancels the newest one, and a click outside cancels them all. */
@@ -475,6 +491,7 @@ function pivotUI(
     filter: () => true,
     sorters: {},
     expressions: {},
+    rowTotalsExpression: "",
   };
 
   const localeStrings = $.extend(true, {}, locales.en.localeStrings, locales[locale].localeStrings);
@@ -520,6 +537,8 @@ function pivotUI(
     });
 
     const expressions = readExpressions(opts, attrValues);
+    // the filter on the Totals column, as it is now (the box below changes it)
+    let rowTotals = readRowTotals(opts);
 
     // start building the output
     const uiTable = $("<table>", { class: "pvtUi" }).attr("cellpadding", 5);
@@ -616,13 +635,72 @@ function pivotUI(
     const rowOrderArrow = orderArrow("pvtRowOrder", opts.rowOrder, "rows", "rowSymbol");
     const colOrderArrow = orderArrow("pvtColOrder", opts.colOrder, "cols", "colSymbol");
 
+    // the box that filters the rows by the value of the Totals column. It is a plain text box (not a
+    // popup), always in view, and it applies with Enter or when the focus leaves it.
+    const totalsTip = opts.localeStrings.tipRowTotals;
+    const totalsInput = $("<input>", { type: "text" })
+      .addClass("pvtRowTotalsExpression")
+      .attr({
+        placeholder: opts.localeStrings.expressionPlaceholder,
+        autocomplete: "off",
+        spellcheck: "false",
+        title: totalsTip,
+        "aria-label": totalsTip,
+      })
+      .val(rowTotals?.text ?? "");
+    const totalsError = $("<div>").addClass("pvtRowTotalsError").attr("role", "alert");
+    const totalsBox = $("<div>")
+      .addClass("pvtRowTotalsBox")
+      .append(
+        $("<label>").append(
+          $("<span>").addClass("pvtRowTotalsLabel").html(opts.localeStrings.totals),
+          totalsInput,
+        ),
+        totalsError,
+      );
+    const applyRowTotals = () => {
+      const typed = String(totalsInput.val()).trim();
+      let test: ValuePredicate | null;
+      try {
+        test = parseExpression(typed);
+      } catch (e) {
+        // nothing changes until it can be read
+        totalsError.text((e as Error).message);
+        totalsInput.attr("aria-invalid", "true");
+        return;
+      }
+      totalsError.text("");
+      totalsInput.removeAttr("aria-invalid").val(typed);
+      if (typed === (rowTotals?.text ?? "")) return;
+      rowTotals = test ? { text: typed, test } : null;
+      refresh();
+    };
+    totalsInput
+      .on("input", () => {
+        totalsError.text("");
+        totalsInput.removeAttr("aria-invalid");
+      })
+      .on("change", applyRowTotals)
+      .on("keydown", (e) => {
+        if (isEnter(e)) {
+          e.preventDefault();
+          applyRowTotals();
+        } else if (isEscape(e) && String(totalsInput.val()) !== (rowTotals?.text ?? "")) {
+          // Esc takes back what was typed and not applied
+          e.preventDefault();
+          totalsInput.val(rowTotals?.text ?? "").removeAttr("aria-invalid");
+          totalsError.text("");
+        }
+      });
+
     $("<td>")
       .addClass("pvtVals pvtUiCell")
       .appendTo(tr1)
       .append(aggregator)
       .append(rowOrderArrow)
       .append(colOrderArrow)
-      .append($("<br>"));
+      .append($("<br>"))
+      .append(totalsBox);
 
     // column axes
     $("<td>").addClass("pvtAxisContainer pvtHorizList pvtCols pvtUiCell").appendTo(tr1);
@@ -691,7 +769,6 @@ function pivotUI(
       });
 
       if (numInputsToProcess !== 0) {
-        const pvtVals = el.find(".pvtVals");
         for (let x = 0; x < numInputsToProcess; x++) {
           const newDropdown = $("<select>")
             .addClass("pvtAttrDropdown")
@@ -700,7 +777,7 @@ function pivotUI(
           for (const attr of shownInAggregators) {
             newDropdown.append($("<option>").val(attr).text(attr));
           }
-          pvtVals.append(newDropdown);
+          totalsBox.before(newDropdown); // the dropdowns of the aggregator come before the totals box
         }
       }
 
@@ -747,6 +824,22 @@ function pivotUI(
         return true;
       };
 
+      // The Totals column: work out the total of each row as the table would show it, then leave out
+      // the records of the rows that fail the expression. The table is then worked out from the rest,
+      // so the column totals and the grand total only count the rows that are shown.
+      if (rowTotals && subopts.rows.length > 0) {
+        const { test } = rowTotals;
+        const baseFilter = subopts.filter as (record: PivotRecord) => boolean;
+        const probe = new opts.dataClass(materializedInput, subopts);
+        const hidden = new Set<string>();
+        for (const rowKey of probe.getRowKeys()) {
+          if (!test(probe.getAggregator(rowKey, []).value())) hidden.add(flatten(rowKey));
+        }
+        const rowAttrs = subopts.rows;
+        subopts.filter = (record) =>
+          baseFilter(record) && !hidden.has(flatten(rowAttrs.map((a) => record[a] ?? "null")));
+      }
+
       pivotTable.pivot(materializedInput, subopts);
       const pivotUIOptions: ResolvedOptions = $.extend({}, opts, {
         cols: subopts.cols,
@@ -757,6 +850,7 @@ function pivotUI(
         exclusions,
         inclusions,
         expressions: Object.fromEntries([...expressions].map(([attr, { text }]) => [attr, text])),
+        rowTotalsExpression: rowTotals?.text ?? "",
         inclusionsInfo: inclusions, // duplicated for backwards-compatibility
         aggregatorName,
         rendererName: renderer.val() as string,

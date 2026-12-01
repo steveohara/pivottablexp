@@ -1,4 +1,6 @@
 import type { Aggregator, AggregatorInstanceFactory, DerivedAttributes, Key, Order, PivotDataOptions, PivotInput, PivotRecord, RecordCallback, Sorter, Sorters, Value } from "./types";
+/** The text a row or column key is stored under (the keys of rowTotals and colTotals) */
+export declare const flatten: (key: Key) => string;
 /**
  * Data Model class: accumulates the records into a tree of aggregators,
  * indexed by the (flattened) row and column keys

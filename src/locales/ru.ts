@@ -40,6 +40,7 @@ $.pivotUtilities.locales.ru = {
     tipOrderByTotalDown: "сортировка по итогу, по убыванию",
     tipOrderChange: "Нажмите, чтобы изменить порядок",
     tipToggleControls: "Показать/скрыть элементы управления",
+    tipRowTotals: "Показывать только строки, итог которых удовлетворяет выражению",
   },
 
   aggregators: {

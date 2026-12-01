@@ -152,6 +152,20 @@ table.pvtTable tbody tr td {
   font-size: 12px;
 }
 
+.pvtRowTotalsBox {
+  margin-top: 5px;
+}
+.pvtRowTotalsLabel {
+  margin-right: 5px;
+}
+.pvtRowTotalsError {
+  font-size: 12px;
+  /* wraps inside the width the aggregator gives the cell, and never makes the cell wider */
+  width: 0;
+  min-width: 100%;
+  white-space: normal; /* the cell it is in does not wrap */
+}
+
 .pvtCheckContainer {
   text-align: left;
   font-size: 14px;

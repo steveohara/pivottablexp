@@ -68,7 +68,8 @@
 			tipOrderByTotalUp: "合計の昇順",
 			tipOrderByTotalDown: "合計の降順",
 			tipOrderChange: "クリックして並べ替えを変更します",
-			tipToggleControls: "コントロールの表示/非表示"
+			tipToggleControls: "コントロールの表示/非表示",
+			tipRowTotals: "合計が式に一致する行のみ表示します"
 		},
 		aggregators: {
 			件数: tpl.count(jpFmtInt),

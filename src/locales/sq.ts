@@ -40,6 +40,7 @@ $.pivotUtilities.locales.sq = {
     tipOrderByTotalDown: "renditur sipas totalit, nga më i madhi te më i vogli",
     tipOrderChange: "Kliko për të ndryshuar renditjen",
     tipToggleControls: "Shfaq/fshih kontrollet",
+    tipRowTotals: "Shfaq vetëm rreshtat që totali i tyre plotëson shprehjen",
   },
 
   aggregators: {

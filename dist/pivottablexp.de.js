@@ -66,7 +66,8 @@
 			tipOrderByTotalUp: "sortiert nach Summe, aufsteigend",
 			tipOrderByTotalDown: "sortiert nach Summe, absteigend",
 			tipOrderChange: "Klicken, um die Sortierung zu ändern",
-			tipToggleControls: "Steuerelemente ein-/ausblenden"
+			tipToggleControls: "Steuerelemente ein-/ausblenden",
+			tipRowTotals: "Nur Zeilen anzeigen, deren Gesamtwert den Ausdruck erfüllt"
 		},
 		aggregators: {
 			Anzahl: tpl.count(frFmtInt),

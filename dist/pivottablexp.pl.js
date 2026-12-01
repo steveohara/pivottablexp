@@ -68,7 +68,8 @@
 			tipOrderByTotalUp: "posortowano według sumy, rosnąco",
 			tipOrderByTotalDown: "posortowano według sumy, malejąco",
 			tipOrderChange: "Kliknij, aby zmienić kolejność",
-			tipToggleControls: "Pokaż/ukryj kontrolki"
+			tipToggleControls: "Pokaż/ukryj kontrolki",
+			tipRowTotals: "Pokaż tylko wiersze, których suma spełnia wyrażenie"
 		},
 		aggregators: {
 			Liczba: tpl.count(plFmtInt),

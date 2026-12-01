@@ -67,6 +67,8 @@ export interface LocaleStrings {
     tipOrderChange: string;
     /** Tooltip of the arrow that shows or hides the controls (the viewer) */
     tipToggleControls: string;
+    /** Tooltip of the box that filters the rows by the value of the Totals column */
+    tipRowTotals: string;
     /** for the table renderer */
     totals: string;
     /** for the gchart renderer */
@@ -121,6 +123,12 @@ export interface PivotUIState {
      * Default: none.
      */
     expressions?: Record<string, string>;
+    /**
+     * A filter expression for the Totals column (the total of each row, as the aggregator calculates
+     * it), for example `">= 100"`. Rows whose total does not pass it are left out, and the totals of the
+     * rest are worked out again. Does nothing while there are no row attributes. Default: "" (no filter).
+     */
+    rowTotalsExpression?: string;
     aggregatorName?: string;
     rendererName?: string;
 }

@@ -44,6 +44,7 @@ $.pivotUtilities.locales.tr = {
     tipOrderByTotalDown: "toplama göre sıralı, yüksekten düşüğe",
     tipOrderChange: "Sıralamayı değiştirmek için tıklayın",
     tipToggleControls: "Denetimleri göster/gizle",
+    tipRowTotals: "Yalnızca toplamı ifadeyi sağlayan satırları göster",
   },
 
   aggregators: {

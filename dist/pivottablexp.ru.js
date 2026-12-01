@@ -66,7 +66,8 @@
 			tipOrderByTotalUp: "сортировка по итогу, по возрастанию",
 			tipOrderByTotalDown: "сортировка по итогу, по убыванию",
 			tipOrderChange: "Нажмите, чтобы изменить порядок",
-			tipToggleControls: "Показать/скрыть элементы управления"
+			tipToggleControls: "Показать/скрыть элементы управления",
+			tipRowTotals: "Показывать только строки, итог которых удовлетворяет выражению"
 		},
 		aggregators: {
 			"Кол-во": tpl.count(frFmtInt),

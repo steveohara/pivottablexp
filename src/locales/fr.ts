@@ -42,6 +42,7 @@ $.pivotUtilities.locales.fr = {
     tipOrderByTotalDown: "trié par total, du plus grand au plus petit",
     tipOrderChange: "Cliquer pour changer le tri",
     tipToggleControls: "Afficher ou masquer les contrôles",
+    tipRowTotals: "Afficher uniquement les lignes dont le total respecte l'expression",
   },
 
   aggregators: {
