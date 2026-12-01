@@ -1,0 +1,24 @@
+".run/build serve.run.xml"
+  h_32373f709924d7 2,6
+README.md
+  h_32373f709924d7 422
+dist/pivottablexp.viewer.js
+  h_32373f709924d7 158
+dist/pivottablexp.viewer.js.map
+  h_32373f709924d7 1
+dist/pivottablexp.viewer.min.js
+  h_32373f709924d7 2
+dist/pivottablexp.viewer.min.js.map
+  h_32373f709924d7 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "31ce8747c245db5c2f593015ada63697a99e2d83",
+  "prompts": {},
+  "humans": {
+    "h_32373f709924d7": {
+      "author": "Steve O'Hara <sohara@pivotal-solutions.co.uk>"
+    }
+  }
+}
