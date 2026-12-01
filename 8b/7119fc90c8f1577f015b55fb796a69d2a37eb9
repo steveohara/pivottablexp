@@ -1,0 +1,202 @@
+README.md
+  h_32373f709924d7 37,247-248,276,388-407
+dist/pivottablexp.cs.js
+  h_32373f709924d7 71-72
+dist/pivottablexp.cs.js.map
+  h_32373f709924d7 1
+dist/pivottablexp.cs.min.js
+  h_32373f709924d7 1
+dist/pivottablexp.cs.min.js.map
+  h_32373f709924d7 1
+dist/pivottablexp.css
+  h_32373f709924d7 155-168
+dist/pivottablexp.da.js
+  h_32373f709924d7 69-70
+dist/pivottablexp.da.js.map
+  h_32373f709924d7 1
+dist/pivottablexp.da.min.js
+  h_32373f709924d7 1
+dist/pivottablexp.da.min.js.map
+  h_32373f709924d7 1
+dist/pivottablexp.de.js
+  h_32373f709924d7 69-70
+dist/pivottablexp.de.js.map
+  h_32373f709924d7 1
+dist/pivottablexp.de.min.js
+  h_32373f709924d7 1
+dist/pivottablexp.de.min.js.map
+  h_32373f709924d7 1
+dist/pivottablexp.es.js
+  h_32373f709924d7 71-72
+dist/pivottablexp.es.js.map
+  h_32373f709924d7 1
+dist/pivottablexp.es.min.js
+  h_32373f709924d7 1
+dist/pivottablexp.es.min.js.map
+  h_32373f709924d7 1
+dist/pivottablexp.fr.js
+  h_32373f709924d7 71-72
+dist/pivottablexp.fr.js.map
+  h_32373f709924d7 1
+dist/pivottablexp.fr.min.js
+  h_32373f709924d7 1
+dist/pivottablexp.fr.min.js.map
+  h_32373f709924d7 1
+dist/pivottablexp.it.js
+  h_32373f709924d7 71-72
+dist/pivottablexp.it.js.map
+  h_32373f709924d7 1
+dist/pivottablexp.it.min.js
+  h_32373f709924d7 1
+dist/pivottablexp.it.min.js.map
+  h_32373f709924d7 1
+dist/pivottablexp.jp.js
+  h_32373f709924d7 71-72
+dist/pivottablexp.jp.js.map
+  h_32373f709924d7 1
+dist/pivottablexp.jp.min.js
+  h_32373f709924d7 1
+dist/pivottablexp.jp.min.js.map
+  h_32373f709924d7 1
+dist/pivottablexp.js
+  h_32373f709924d7 656,699,896,1244,1316-1333,1582-1583,1597,1617,1672-1717,1734,1760-1763,1801-1812,1823
+dist/pivottablexp.js.map
+  h_32373f709924d7 1
+dist/pivottablexp.min.css
+  h_32373f709924d7 1
+dist/pivottablexp.min.js
+  h_32373f709924d7 1
+dist/pivottablexp.min.js.map
+  h_32373f709924d7 1
+dist/pivottablexp.mjs
+  h_32373f709924d7 629,672,869,1217,1289-1306,1555-1556,1570,1590,1645-1690,1707,1733-1736,1774-1785,1796
+dist/pivottablexp.mjs.map
+  h_32373f709924d7 1
+dist/pivottablexp.modern.css
+  h_32373f709924d7 286-334
+dist/pivottablexp.modern.min.css
+  h_32373f709924d7 1
+dist/pivottablexp.nl.js
+  h_32373f709924d7 69-70
+dist/pivottablexp.nl.js.map
+  h_32373f709924d7 1
+dist/pivottablexp.nl.min.js
+  h_32373f709924d7 1
+dist/pivottablexp.nl.min.js.map
+  h_32373f709924d7 1
+dist/pivottablexp.pl.js
+  h_32373f709924d7 71-72
+dist/pivottablexp.pl.js.map
+  h_32373f709924d7 1
+dist/pivottablexp.pl.min.js
+  h_32373f709924d7 1
+dist/pivottablexp.pl.min.js.map
+  h_32373f709924d7 1
+dist/pivottablexp.pt.js
+  h_32373f709924d7 75-76
+dist/pivottablexp.pt.js.map
+  h_32373f709924d7 1
+dist/pivottablexp.pt.min.js
+  h_32373f709924d7 1
+dist/pivottablexp.pt.min.js.map
+  h_32373f709924d7 1
+dist/pivottablexp.ru.js
+  h_32373f709924d7 69-70
+dist/pivottablexp.ru.js.map
+  h_32373f709924d7 1
+dist/pivottablexp.ru.min.js
+  h_32373f709924d7 1
+dist/pivottablexp.ru.min.js.map
+  h_32373f709924d7 1
+dist/pivottablexp.sq.js
+  h_32373f709924d7 69-70
+dist/pivottablexp.sq.js.map
+  h_32373f709924d7 1
+dist/pivottablexp.sq.min.js
+  h_32373f709924d7 1
+dist/pivottablexp.sq.min.js.map
+  h_32373f709924d7 1
+dist/pivottablexp.tr.js
+  h_32373f709924d7 73-74
+dist/pivottablexp.tr.js.map
+  h_32373f709924d7 1
+dist/pivottablexp.tr.min.js
+  h_32373f709924d7 1
+dist/pivottablexp.tr.min.js.map
+  h_32373f709924d7 1
+dist/pivottablexp.zh.js
+  h_32373f709924d7 73-74
+dist/pivottablexp.zh.js.map
+  h_32373f709924d7 1
+dist/pivottablexp.zh.min.js
+  h_32373f709924d7 1
+dist/pivottablexp.zh.min.js.map
+  h_32373f709924d7 1
+dist/types/expression.d.ts
+  h_32373f709924d7 14
+dist/types/pivotdata.d.ts
+  h_32373f709924d7 2-3
+dist/types/types.d.ts
+  h_32373f709924d7 70-71,126-131
+examples/assets/examples.js
+  h_32373f709924d7 103
+examples/expressions.html
+  h_32373f709924d7 33-34,45
+src/css/pivottablexp.css
+  h_32373f709924d7 155-168
+src/css/pivottablexp.modern.css
+  h_32373f709924d7 286-334
+src/locales.ts
+  h_32373f709924d7 28
+src/locales/cs.ts
+  h_32373f709924d7 45
+src/locales/da.ts
+  h_32373f709924d7 48
+src/locales/de.ts
+  h_32373f709924d7 43
+src/locales/es.ts
+  h_32373f709924d7 45
+src/locales/fr.ts
+  h_32373f709924d7 45
+src/locales/it.ts
+  h_32373f709924d7 46
+src/locales/jp.ts
+  h_32373f709924d7 45
+src/locales/nl.ts
+  h_32373f709924d7 43
+src/locales/pl.ts
+  h_32373f709924d7 45
+src/locales/pt.ts
+  h_32373f709924d7 49
+src/locales/ru.ts
+  h_32373f709924d7 43
+src/locales/sq.ts
+  h_32373f709924d7 43
+src/locales/tr.ts
+  h_32373f709924d7 47
+src/locales/zh.ts
+  h_32373f709924d7 47
+src/pivotdata.ts
+  h_32373f709924d7 24-25
+src/state.ts
+  h_32373f709924d7 18
+src/types.ts
+  h_32373f709924d7 89-90,152-157
+src/ui.ts
+  h_32373f709924d7 4,107-122,494,540-541,638-695,702-703,780,827-842,853
+tests/tooltips.spec.ts
+  h_32373f709924d7 132
+tests/totals-filter.spec.ts
+  h_32373f709924d7 1-337
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8b7119fc90c8f1577f015b55fb796a69d2a37eb9",
+  "prompts": {},
+  "humans": {
+    "h_32373f709924d7": {
+      "author": "Steve O'Hara <sohara@pivotal-solutions.co.uk>"
+    }
+  }
+}
