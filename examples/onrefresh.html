@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Watch the configuration change | PivotTableXP examples</title>
+        <link rel="stylesheet" href="assets/site.css">
+        <script src="assets/examples.js"></script>
+        <script src="assets/site.js"></script>
+        <!-- external libs from cdnjs -->
+        <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+        <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/jqueryui/1.13.2/jquery-ui.min.js"></script>
+
+        <!-- PivotTableXP libs from ../dist -->
+        <link rel="stylesheet" type="text/css" href="../dist/pivottablexp.css">
+        <!-- optional: the modern look and feel (load it after pivottablexp.css) -->
+        <link rel="stylesheet" type="text/css" href="../dist/pivottablexp.modern.css">
+        <script type="text/javascript" src="../dist/pivottablexp.js"></script>
+
+        <!-- optional: mobile support with jqueryui-touch-punch -->
+        <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/jqueryui-touch-punch/0.2.3/jquery.ui.touch-punch.min.js"></script>
+    </head>
+    <body>
+        <script type="text/javascript">
+    // Textarea below will refresh to display the configuration
+    // object every time a user interacts, using the "onRefresh"
+    // parameter. Instead of showing the configuration in a textarea,
+    // one could store the configuration in a cookie or implement a
+    // "save configuration" feature.
+
+    $(function(){
+        $.getJSON("mps.json", function(mps) {
+            $("#output2").pivotUI(mps, {
+                onRefresh: function(config) {
+                    var config_copy = JSON.parse(JSON.stringify(config));
+                    //delete some values which are functions
+                    delete config_copy["aggregators"];
+                    delete config_copy["renderers"];
+                    //delete some bulky default values
+                    delete config_copy["rendererOptions"];
+                    delete config_copy["localeStrings"];
+                    $("#output").text(JSON.stringify(config_copy, undefined, 2));
+                }
+            });
+        });
+     });
+        </script>
+        <textarea id="output"
+        style="float: left; width: 250px; height: 500px; margin: 10px;" readonly>
+        </textarea>
+        <div id="output2"></div>
+
+    </body>
+</html>

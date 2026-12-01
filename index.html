@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>PivotTableXP: interactive pivot tables for the browser</title>
+        <meta
+            name="description"
+            content="A small jQuery plugin that turns any data set into a drag and drop pivot table, with heatmaps and charts. Written in TypeScript, and based on PivotTable.js."
+        />
+        <link rel="stylesheet" href="examples/assets/site.css" />
+        <script src="examples/assets/examples.js"></script>
+        <script src="examples/assets/site.js"></script>
+
+        <!-- libraries for the live demo -->
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/c3/0.4.11/c3.min.css" />
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/jqueryui/1.13.2/jquery-ui.min.js"></script>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/jqueryui-touch-punch/0.2.3/jquery.ui.touch-punch.min.js"></script>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/3.5.5/d3.min.js"></script>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/c3/0.4.11/c3.min.js"></script>
+        <link rel="stylesheet" href="dist/pivottablexp.css" />
+        <link rel="stylesheet" href="dist/pivottablexp.modern.css" />
+        <script src="dist/pivottablexp.js"></script>
+        <script src="dist/pivottablexp.c3_renderers.js"></script>
+    </head>
+    <body data-page="landing">
+        <main id="main">
+            <section class="hero">
+                <div class="wrap">
+                    <div class="hero-copy">
+                        <span class="eyebrow"><span class="dot"></span>TypeScript, tested with jQuery 1.11 to 4.1</span>
+                        <h1>Turn any data set into an <span class="gradient-text">interactive pivot table</span></h1>
+                        <p class="lead">
+                            Drag fields into rows and columns, filter values, and switch between tables, heatmaps and
+                            charts. It all runs in the browser, so your data never leaves the page.
+                        </p>
+                        <div class="cta">
+                            <a class="btn btn-primary" href="examples/">Explore the examples</a>
+                            <a class="btn" href="#get-it">Get the code</a>
+                        </div>
+                        <ul class="facts">
+                            <li>About 9 kB gzipped</li>
+                            <li>CSV, JSON, arrays, tables and functions</li>
+                            <li>14 languages</li>
+                            <li>Typed, with MIT licence</li>
+                        </ul>
+                    </div>
+
+                    <div class="card hero-demo pvt-demo" aria-label="Live demo">
+                        <div class="bar">
+                            <i></i><i></i><i></i><span>Live demo: try dragging a field, or pick another renderer</span>
+                        </div>
+                        <div class="demo-body" id="output" style="padding: 18px"></div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="section">
+                <div class="wrap">
+                    <h2>Everything you need to explore data</h2>
+                    <p class="sub">
+                        A small core that does one job well, with optional add-ons for charts, translations and a
+                        viewer for self-contained pages.
+                    </p>
+                    <div class="features">
+                        <div class="card feature">
+                            <div class="icon">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/></svg>
+                            </div>
+                            <h3>Drag and drop</h3>
+                            <p>Move fields between rows, columns and the field list. Filter any field by value.</p>
+                        </div>
+                        <div class="card feature">
+                            <div class="icon">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>
+                            </div>
+                            <h3>Tables, heatmaps and charts</h3>
+                            <p>Built-in heatmaps and bar charts, and optional C3, Plotly, D3 and Google Charts renderers.</p>
+                        </div>
+                        <div class="card feature">
+                            <div class="icon">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>
+                            </div>
+                            <h3>Bring any data</h3>
+                            <p>Arrays of objects or of arrays, CSV and JSON files, HTML tables, or a function that supplies records.</p>
+                        </div>
+                        <div class="card feature">
+                            <div class="icon">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></svg>
+                            </div>
+                            <h3>Make it yours</h3>
+                            <p>Derived fields, custom aggregators, sort orders, number formats and heatmap colours.</p>
+                        </div>
+                        <div class="card feature">
+                            <div class="icon">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2zM17 21v-8H7v8M7 3v5h8"/></svg>
+                            </div>
+                            <h3>Remembers your view <span class="chip chip-new">New</span></h3>
+                            <p>The viewer plugin keeps your layout between visits and saves a copy of the page with your view inside.</p>
+                        </div>
+                        <div class="card feature">
+                            <div class="icon">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg>
+                            </div>
+                            <h3>14 languages</h3>
+                            <p>Czech, Danish, German, Spanish, French, Italian, Japanese, Dutch, Polish, Portuguese, Russian, Albanian, Turkish and Chinese.</p>
+                        </div>
+                        <div class="card feature">
+                            <div class="icon">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L3 14h8l-1 8 10-12h-8z"/></svg>
+                            </div>
+                            <h3>Light and quick</h3>
+                            <p>The core is about 9 kB gzipped and handles around a hundred thousand records in Chrome.</p>
+                        </div>
+                        <div class="card feature">
+                            <div class="icon">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 12l2 2 4-4"/><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>
+                            </div>
+                            <h3>Written in TypeScript</h3>
+                            <p>Strict types for the options, aggregators and renderers, and a test suite that runs in a second.</p>
+                        </div>
+                        <div class="card feature">
+                            <div class="icon">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>
+                            </div>
+                            <h3>Works on touch screens</h3>
+                            <p>With jQuery UI Touch Punch, drag and drop works on phones and tablets too.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="section">
+                <div class="wrap">
+                    <h2>A pivot table in two steps</h2>
+                    <p class="sub">Load the files, then hand your data to <code>pivotUI()</code>.</p>
+                    <div class="two-col">
+                        <div class="snippet">
+                            <div class="label">1. Add the files</div>
+<pre data-copy>&lt;script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"&gt;&lt;/script&gt;
+&lt;script src="https://cdnjs.cloudflare.com/ajax/libs/jqueryui/1.13.2/jquery-ui.min.js"&gt;&lt;/script&gt;
+&lt;link rel="stylesheet" href="dist/pivottablexp.min.css"&gt;
+&lt;script src="dist/pivottablexp.min.js"&gt;&lt;/script&gt;</pre>
+                        </div>
+                        <div class="snippet">
+                            <div class="label">2. Pivot your data</div>
+<pre data-copy>$("#output").pivotUI(data, {
+  rows: ["Region"],
+  cols: ["Quarter"],
+  aggregatorName: "Sum",
+  vals: ["Revenue"],
+  rendererName: "Heatmap"
+});</pre>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="section" id="get-it">
+                <div class="wrap">
+                    <h2>Get the code</h2>
+                    <p class="sub">
+                        PivotTableXP is not on npm or a CDN yet, so you take the files from the repository. The built files
+                        are in the <code>dist</code> folder.
+                    </p>
+                    <div class="install">
+                        <div class="card">
+                            <span class="step">1</span>
+                            <h3>Copy the files</h3>
+                            <p>The simplest way. Clone the repository and copy what you need from <code>dist</code>.</p>
+<pre data-copy>git clone https://github.com/steveohara/pivottablexp.git</pre>
+                        </div>
+                        <div class="card">
+                            <span class="step">2</span>
+                            <h3>Install from GitHub</h3>
+                            <p>For a bundler. jQuery is a peer dependency, so install it too.</p>
+<pre data-copy>npm install jquery github:steveohara/pivottablexp</pre>
+                        </div>
+                        <div class="card">
+                            <span class="step">3</span>
+                            <h3>Build it yourself</h3>
+                            <p>Needs Node.js 20.19 or later. This also runs the tests.</p>
+<pre data-copy>npm ci
+npm run build
+npm test</pre>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="section">
+                <div class="wrap">
+                    <h2>Start with these examples</h2>
+                    <p class="sub">Each one is a live page, with the code underneath.</p>
+                    <div class="grid" id="featured"></div>
+                    <p class="see-all">
+                        <a class="btn" href="examples/">See all the examples <span style="display:inline-flex" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a>
+                    </p>
+
+                    <div class="card lineage-note">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2.5"/><circle cx="18" cy="5" r="2.5"/><circle cx="12" cy="19" r="2.5"/><path d="M6 7.5v1.5a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3V7.5M12 12v4.5"/></svg>
+                        <div>
+                            <h3>Based on PivotTable.js</h3>
+                            <p>
+                                PivotTableXP began as a fork of
+                                <a href="https://github.com/nicolaskruchten/pivottable">PivotTable.js</a>, which
+                                <a href="http://nicolas.kruchten.com/">Nicolas Kruchten</a> created, and it keeps
+                                that library's API. It has since been rewritten in TypeScript, with a new build, a
+                                test suite, jQuery 4 support and a viewer plugin, and now stands on its own. Read
+                                the full
+                                <a href="https://github.com/steveohara/pivottablexp#lineage-and-attribution">lineage and attribution</a>.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <div style="height: 64px"></div>
+        </main>
+
+        <script>
+            // Made-up sales figures for the live demo: the same every time, so the page always looks the same
+            $(function () {
+                var regions = ["North America", "Europe", "Asia Pacific", "Latin America"];
+                var products = { Atlas: 120, Beacon: 80, Compass: 45, Drift: 210 };
+                var channels = ["Online", "Retail", "Partner"];
+                var quarters = ["Q1", "Q2", "Q3", "Q4"];
+                var seed = 7;
+                var rand = function () {
+                    seed = (seed * 16807) % 2147483647;
+                    return seed / 2147483647;
+                };
+                var data = [];
+                regions.forEach(function (region, ri) {
+                    Object.keys(products).forEach(function (product) {
+                        channels.forEach(function (channel, ci) {
+                            quarters.forEach(function (quarter, qi) {
+                                var units = Math.round(30 + rand() * 120 + ri * 12 + qi * 9 - ci * 6);
+                                data.push({
+                                    Region: region,
+                                    Product: product,
+                                    Channel: channel,
+                                    Quarter: quarter,
+                                    Units: units,
+                                    Revenue: units * products[product],
+                                });
+                            });
+                        });
+                    });
+                });
+
+                var renderers = $.extend({}, $.pivotUtilities.renderers, $.pivotUtilities.c3_renderers);
+                $("#output").pivotUI(data, {
+                    renderers: renderers,
+                    rows: ["Region"],
+                    cols: ["Quarter"],
+                    aggregatorName: "Sum",
+                    vals: ["Revenue"],
+                    rendererName: "Heatmap",
+                    sortAttributes: true,
+                    rendererOptions: {
+                        heatmap: {
+                            // from almost white to a soft violet, so the numbers stay easy to read
+                            colorScaleGenerator: function (values) {
+                                var min = Math.min.apply(null, values);
+                                var max = Math.max.apply(null, values);
+                                return function (x) {
+                                    var t = max === min ? 0 : (x - min) / (max - min);
+                                    var mix = function (a, b) {
+                                        return Math.round(a + (b - a) * t);
+                                    };
+                                    return "rgb(" + mix(240, 150) + "," + mix(241, 140) + "," + mix(255, 255) + ")";
+                                };
+                            },
+                        },
+                    },
+                });
+            });
+        </script>
+    </body>
+</html>

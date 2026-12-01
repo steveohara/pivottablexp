@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Custom aggregators and sort order | PivotTableXP examples</title>
+        <link rel="stylesheet" href="assets/site.css">
+        <script src="assets/examples.js"></script>
+        <script src="assets/site.js"></script>
+        <!-- external libs from cdnjs -->
+        <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+        <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/jqueryui/1.13.2/jquery-ui.min.js"></script>
+
+        <!-- PivotTableXP libs from ../dist -->
+        <link rel="stylesheet" type="text/css" href="../dist/pivottablexp.css">
+        <!-- optional: the modern look and feel (load it after pivottablexp.css) -->
+        <link rel="stylesheet" type="text/css" href="../dist/pivottablexp.modern.css">
+        <script type="text/javascript" src="../dist/pivottablexp.js"></script>
+
+        <!-- optional: mobile support with jqueryui-touch-punch -->
+        <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/jqueryui-touch-punch/0.2.3/jquery.ui.touch-punch.min.js"></script>
+    </head>
+    <body>
+        <script type="text/javascript">
+    // This example shows custom aggregators and sorters using
+    // the "Canadian Parliament 2012" dataset.
+
+    $(function(){
+        var tpl = $.pivotUtilities.aggregatorTemplates;
+
+        $.getJSON("mps.json", function(mps) {
+            $("#output").pivotUI(mps, {
+                rows: ["Province"], cols: ["Party"],
+                aggregators: {
+                    "Number of MPs":      function() { return tpl.count()() },
+                    "Average Age of MPs": function() { return tpl.average()(["Age"])}
+                },
+                sorters: {
+                    Province: $.pivotUtilities.sortAs(
+                            ["British Columbia", "Alberta",
+                            "Saskatchewan", "Manitoba",
+                            "Territories", "Ontario", "Quebec",
+                            "New Brunswick", "Prince Edward Island",
+                            "Nova Scotia", "Newfoundland and Labrador"]),
+                    Age: function(a,b){ return b-a; } //sort backwards
+                }
+            });
+        });
+     });
+        </script>
+
+        <div id="output"></div>
+
+    </body>
+</html>

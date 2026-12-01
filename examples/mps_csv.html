@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Data from a CSV file | PivotTableXP examples</title>
+        <link rel="stylesheet" href="assets/site.css">
+        <script src="assets/examples.js"></script>
+        <script src="assets/site.js"></script>
+        <!-- external libs from cdnjs -->
+        <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+        <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/jqueryui/1.13.2/jquery-ui.min.js"></script>
+        <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/4.1.2/papaparse.min.js"></script>
+
+        <!-- PivotTableXP libs from ../dist -->
+        <link rel="stylesheet" type="text/css" href="../dist/pivottablexp.css">
+        <!-- optional: the modern look and feel (load it after pivottablexp.css) -->
+        <link rel="stylesheet" type="text/css" href="../dist/pivottablexp.modern.css">
+        <script type="text/javascript" src="../dist/pivottablexp.js"></script>
+
+        <!-- optional: mobile support with jqueryui-touch-punch -->
+        <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/jqueryui-touch-punch/0.2.3/jquery.ui.touch-punch.min.js"></script>
+    </head>
+    <body>
+        <script type="text/javascript">
+    // This example loads the "Canadian Parliament 2012"
+    // dataset from a CSV instead of from JSON.
+
+    $(function(){
+        Papa.parse("mps.csv", {
+            download: true,
+            skipEmptyLines: true,
+            complete: function(parsed){
+                $("#output").pivotUI(parsed.data, {
+                    rows: ["Province"], cols: ["Party"]
+                });
+            }
+        });
+     });
+        </script>
+
+        <div id="output"></div>
+
+    </body>
+</html>

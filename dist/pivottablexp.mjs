@@ -1,0 +1,1360 @@
+import $ from "jquery";
+// src/utils.ts
+function addSeparators(nStr, thousandsSep, decimalSep) {
+	nStr += "";
+	const x = nStr.split(".");
+	let x1 = x[0];
+	const x2 = x.length > 1 ? decimalSep + x[1] : "";
+	const rgx = /(\d+)(\d{3})/;
+	while (rgx.test(x1)) x1 = x1.replace(rgx, "$1" + thousandsSep + "$2");
+	return x1 + x2;
+}
+function numberFormat(inputOpts) {
+	const opts = $.extend({}, {
+		digitsAfterDecimal: 2,
+		scaler: 1,
+		thousandsSep: ",",
+		decimalSep: ".",
+		prefix: "",
+		suffix: ""
+	}, inputOpts);
+	return (x) => {
+		if (isNaN(x) || !isFinite(x)) return "";
+		const result = addSeparators((opts.scaler * x).toFixed(opts.digitsAfterDecimal), opts.thousandsSep, opts.decimalSep);
+		return "" + opts.prefix + result + opts.suffix;
+	};
+}
+var usFmt = numberFormat();
+var usFmtInt = numberFormat({ digitsAfterDecimal: 0 });
+var usFmtPct = numberFormat({
+	digitsAfterDecimal: 1,
+	scaler: 100,
+	suffix: "%"
+});
+var rx = /(\d+)|(\D+)/g;
+var rd = /\d/;
+var rz = /^0/;
+var naturalSort = (as, bs) => {
+	if (bs != null && as == null) return -1;
+	if (as != null && bs == null) return 1;
+	if (typeof as === "number" && isNaN(as)) return -1;
+	if (typeof bs === "number" && isNaN(bs)) return 1;
+	const nas = +as;
+	const nbs = +bs;
+	if (nas < nbs) return -1;
+	if (nas > nbs) return 1;
+	if (typeof as === "number" && typeof bs !== "number") return -1;
+	if (typeof bs === "number" && typeof as !== "number") return 1;
+	if (typeof as === "number" && typeof bs === "number") return 0;
+	if (isNaN(nbs) && !isNaN(nas)) return -1;
+	if (isNaN(nas) && !isNaN(nbs)) return 1;
+	const a = String(as);
+	const b = String(bs);
+	if (a === b) return 0;
+	if (!rd.test(a) || !rd.test(b)) return a > b ? 1 : -1;
+	const aChunks = a.match(rx);
+	const bChunks = b.match(rx);
+	while (aChunks.length && bChunks.length) {
+		const a1 = aChunks.shift();
+		const b1 = bChunks.shift();
+		if (a1 !== b1) {
+			if (rd.test(a1) && rd.test(b1)) return Number(a1.replace(rz, ".0")) - Number(b1.replace(rz, ".0"));
+			return a1 > b1 ? 1 : -1;
+		}
+	}
+	return aChunks.length - bChunks.length;
+};
+/** A sorter that puts the given values first, in the given order, and everything else after them */
+function sortAs(order) {
+	const mapping = {};
+	const lowerMapping = {};
+	order.forEach((x, i) => {
+		mapping[x] = i;
+		if (typeof x === "string") lowerMapping[x.toLowerCase()] = i;
+	});
+	return (a, b) => {
+		if (mapping[a] != null && mapping[b] != null) return mapping[a] - mapping[b];
+		if (mapping[a] != null) return -1;
+		if (mapping[b] != null) return 1;
+		if (lowerMapping[a] != null && lowerMapping[b] != null) return lowerMapping[a] - lowerMapping[b];
+		if (lowerMapping[a] != null) return -1;
+		if (lowerMapping[b] != null) return 1;
+		return naturalSort(a, b);
+	};
+}
+/** The sorter configured for an attribute, naturalSort by default */
+function getSort(sorters, attr) {
+	if (sorters != null) {
+		if (typeof sorters === "function") {
+			const sort = sorters(attr);
+			if (typeof sort === "function") return sort;
+		} else if (sorters[attr] != null) return sorters[attr];
+	}
+	return naturalSort;
+}
+// src/aggregators.ts
+var count = (formatter = usFmtInt) => () => () => {
+	let n = 0;
+	return {
+		push() {
+			n++;
+		},
+		value: () => n,
+		format: formatter
+	};
+};
+var uniques = (fn, formatter = usFmtInt) => ([attr] = []) => () => {
+	const uniq = [];
+	return {
+		push(record) {
+			if (!uniq.includes(record[attr])) uniq.push(record[attr]);
+		},
+		value: () => fn(uniq),
+		format: formatter,
+		numInputs: attr != null ? 0 : 1
+	};
+};
+var sum = (formatter = usFmt) => ([attr] = []) => () => {
+	let total = 0;
+	return {
+		push(record) {
+			if (!isNaN(parseFloat(record[attr]))) total += parseFloat(record[attr]);
+		},
+		value: () => total,
+		format: formatter,
+		numInputs: attr != null ? 0 : 1
+	};
+};
+var extremes = (mode, formatter = usFmt) => ([attr] = []) => (data) => {
+	let val = null;
+	const sorter = getSort(data === null || data === void 0 ? void 0 : data.sorters, attr);
+	return {
+		push(record) {
+			var _val2, _val3;
+			let x = record[attr];
+			if (mode === "min" || mode === "max") {
+				var _val;
+				x = parseFloat(x);
+				if (!isNaN(x)) val = Math[mode](x, (_val = val) !== null && _val !== void 0 ? _val : x);
+			}
+			if (mode === "first" && sorter(x, (_val2 = val) !== null && _val2 !== void 0 ? _val2 : x) <= 0) val = x;
+			if (mode === "last" && sorter(x, (_val3 = val) !== null && _val3 !== void 0 ? _val3 : x) >= 0) val = x;
+		},
+		value: () => val,
+		format: (x) => isNaN(x) ? x : formatter(x),
+		numInputs: attr != null ? 0 : 1
+	};
+};
+var quantile = (q, formatter = usFmt) => ([attr] = []) => () => {
+	const vals = [];
+	return {
+		push(record) {
+			const x = parseFloat(record[attr]);
+			if (!isNaN(x)) vals.push(x);
+		},
+		value() {
+			if (vals.length === 0) return null;
+			vals.sort((a, b) => a - b);
+			const i = (vals.length - 1) * q;
+			return (vals[Math.floor(i)] + vals[Math.ceil(i)]) / 2;
+		},
+		format: formatter,
+		numInputs: attr != null ? 0 : 1
+	};
+};
+var runningStat = (mode = "mean", ddof = 1, formatter = usFmt) => ([attr] = []) => () => {
+	let n = 0;
+	let m = 0;
+	let s = 0;
+	return {
+		push(record) {
+			const x = parseFloat(record[attr]);
+			if (isNaN(x)) return;
+			n += 1;
+			if (n === 1) m = x;
+			else {
+				const mNew = m + (x - m) / n;
+				s = s + (x - m) * (x - mNew);
+				m = mNew;
+			}
+		},
+		value() {
+			if (mode === "mean") return n === 0 ? NaN : m;
+			if (n <= ddof) return 0;
+			return mode === "var" ? s / (n - ddof) : Math.sqrt(s / (n - ddof));
+		},
+		format: formatter,
+		numInputs: attr != null ? 0 : 1
+	};
+};
+/** Shared by the aggregators that need two attributes, a numerator and a denominator */
+var ratioAccumulator = (num, denom) => {
+	let sumNum = 0;
+	let sumDenom = 0;
+	return {
+		push(record) {
+			if (!isNaN(parseFloat(record[num]))) sumNum += parseFloat(record[num]);
+			if (!isNaN(parseFloat(record[denom]))) sumDenom += parseFloat(record[denom]);
+		},
+		get sumNum() {
+			return sumNum;
+		},
+		get sumDenom() {
+			return sumDenom;
+		}
+	};
+};
+var sumOverSum = (formatter = usFmt) => ([num, denom] = []) => () => {
+	const acc = ratioAccumulator(num, denom);
+	return {
+		push: acc.push,
+		value: () => acc.sumNum / acc.sumDenom,
+		format: formatter,
+		numInputs: num != null && denom != null ? 0 : 2
+	};
+};
+var sumOverSumBound80 = (upper = true, formatter = usFmt) => ([num, denom] = []) => () => {
+	const acc = ratioAccumulator(num, denom);
+	return {
+		push: acc.push,
+		value() {
+			const { sumNum, sumDenom } = acc;
+			const sign = upper ? 1 : -1;
+			return (.821187207574908 / sumDenom + sumNum / sumDenom + 1.2815515655446004 * sign * Math.sqrt(.410593603787454 / (sumDenom * sumDenom) + sumNum * (1 - sumNum / sumDenom) / (sumDenom * sumDenom))) / (1 + 1.642374415149816 / sumDenom);
+		},
+		format: formatter,
+		numInputs: num != null && denom != null ? 0 : 2
+	};
+};
+var fractionOf = (wrapped, type = "total", formatter = usFmtPct) => (...x) => (data, rowKey, colKey) => {
+	const selector = {
+		total: [[], []],
+		row: [rowKey, []],
+		col: [[], colKey]
+	}[type];
+	const inner = wrapped(...x)(data, rowKey, colKey);
+	return {
+		inner,
+		push: (record) => inner.push(record),
+		format: formatter,
+		value() {
+			const denominator = data.getAggregator(...selector);
+			return inner.value() / denominator.inner.value();
+		},
+		numInputs: wrapped(...x)().numInputs
+	};
+};
+/** Builders of aggregators: call one with its parameters to get an entry for the aggregators option */
+var aggregatorTemplates = {
+	count,
+	uniques,
+	sum,
+	extremes,
+	quantile,
+	runningStat,
+	sumOverSum,
+	sumOverSumBound80,
+	fractionOf,
+	countUnique: (f) => uniques((x) => x.length, f),
+	listUnique: (s) => uniques((x) => x.sort(naturalSort).join(s), (x) => x),
+	max: (f) => extremes("max", f),
+	min: (f) => extremes("min", f),
+	first: (f) => extremes("first", f),
+	last: (f) => extremes("last", f),
+	median: (f) => quantile(.5, f),
+	average: (f) => runningStat("mean", 1, f),
+	var: (ddof, f) => runningStat("var", ddof, f),
+	stdev: (ddof, f) => runningStat("stdev", ddof, f)
+};
+var tpl = aggregatorTemplates;
+var aggregators = {
+	Count: tpl.count(usFmtInt),
+	"Count Unique Values": tpl.countUnique(usFmtInt),
+	"List Unique Values": tpl.listUnique(", "),
+	Sum: tpl.sum(usFmt),
+	"Integer Sum": tpl.sum(usFmtInt),
+	Average: tpl.average(usFmt),
+	Median: tpl.median(usFmt),
+	"Sample Variance": tpl.var(1, usFmt),
+	"Sample Standard Deviation": tpl.stdev(1, usFmt),
+	Minimum: tpl.min(usFmt),
+	Maximum: tpl.max(usFmt),
+	First: tpl.first(usFmt),
+	Last: tpl.last(usFmt),
+	"Sum over Sum": tpl.sumOverSum(usFmt),
+	"80% Upper Bound": tpl.sumOverSumBound80(true, usFmt),
+	"80% Lower Bound": tpl.sumOverSumBound80(false, usFmt),
+	"Sum as Fraction of Total": tpl.fractionOf(tpl.sum(), "total", usFmtPct),
+	"Sum as Fraction of Rows": tpl.fractionOf(tpl.sum(), "row", usFmtPct),
+	"Sum as Fraction of Columns": tpl.fractionOf(tpl.sum(), "col", usFmtPct),
+	"Count as Fraction of Total": tpl.fractionOf(tpl.count(), "total", usFmtPct),
+	"Count as Fraction of Rows": tpl.fractionOf(tpl.count(), "row", usFmtPct),
+	"Count as Fraction of Columns": tpl.fractionOf(tpl.count(), "col", usFmtPct)
+};
+// src/derivers.ts
+var mthNamesEn = [
+	"Jan",
+	"Feb",
+	"Mar",
+	"Apr",
+	"May",
+	"Jun",
+	"Jul",
+	"Aug",
+	"Sep",
+	"Oct",
+	"Nov",
+	"Dec"
+];
+var dayNamesEn = [
+	"Sun",
+	"Mon",
+	"Tue",
+	"Wed",
+	"Thu",
+	"Fri",
+	"Sat"
+];
+var zeroPad = (n) => ("0" + n).slice(-2);
+/** Functions that create derived attributes, to be used as values of the derivedAttributes option */
+var derivers = {
+	/** Bins a numeric attribute into bins of the given width */
+	bin(col, binWidth) {
+		return (record) => record[col] - record[col] % binWidth;
+	},
+	/**
+	* Formats a date attribute: %y year, %m month number, %n month name, %d day of month,
+	* %w day name, %x day of week number, %H hours, %M minutes, %S seconds
+	*/
+	dateFormat(col, formatString, utcOutput = false, mthNames = mthNamesEn, dayNames = dayNamesEn) {
+		return (record) => {
+			const date = new Date(Date.parse(record[col]));
+			if (isNaN(date.getTime())) return "";
+			const get = (part) => utcOutput ? date[`getUTC${part}`]() : date[`get${part}`]();
+			return formatString.replace(/%(.)/g, (_m, p) => {
+				switch (p) {
+					case "y": return get("FullYear");
+					case "m": return zeroPad(get("Month") + 1);
+					case "n": return mthNames[get("Month")];
+					case "d": return zeroPad(get("Date"));
+					case "w": return dayNames[get("Day")];
+					case "x": return get("Day");
+					case "H": return zeroPad(get("Hours"));
+					case "M": return zeroPad(get("Minutes"));
+					case "S": return zeroPad(get("Seconds"));
+					default: return "%" + p;
+				}
+			});
+		};
+	}
+};
+// src/postprocess.ts
+/** Calls f with the value and the element of every cell in scope that has a numeric value */
+function forEachCell(table, scope, f) {
+	table.find(scope).each(function() {
+		const x = $(this).data("value");
+		if (x != null && isFinite(x)) f(x, $(this));
+	});
+}
+$.fn.heatmap = function(scope = "heatmap", opts) {
+	var _opts$heatmap$colorSc, _opts$heatmap;
+	const numRows = this.data("numrows");
+	const numCols = this.data("numcols");
+	const colorScaleGenerator = (_opts$heatmap$colorSc = opts === null || opts === void 0 || (_opts$heatmap = opts.heatmap) === null || _opts$heatmap === void 0 ? void 0 : _opts$heatmap.colorScaleGenerator) !== null && _opts$heatmap$colorSc !== void 0 ? _opts$heatmap$colorSc : ((values) => {
+		const min = Math.min(...values);
+		const max = Math.max(...values);
+		return (x) => {
+			const nonRed = 255 - Math.round(255 * (x - min) / (max - min));
+			return `rgb(255,${nonRed},${nonRed})`;
+		};
+	});
+	const heatmapper = (cellScope) => {
+		const values = [];
+		forEachCell(this, cellScope, (x) => values.push(x));
+		const colorScale = colorScaleGenerator(values);
+		forEachCell(this, cellScope, (x, elem) => elem.css("background-color", colorScale(x)));
+	};
+	switch (scope) {
+		case "heatmap":
+			heatmapper(".pvtVal");
+			break;
+		case "rowheatmap":
+			for (let i = 0; i < numRows; i++) heatmapper(`.pvtVal.row${i}`);
+			break;
+		case "colheatmap": for (let j = 0; j < numCols; j++) heatmapper(`.pvtVal.col${j}`);
+	}
+	heatmapper(".pvtTotal.rowTotal");
+	heatmapper(".pvtTotal.colTotal");
+	return this;
+};
+$.fn.barchart = function() {
+	const numRows = this.data("numrows");
+	const barcharter = (scope) => {
+		const values = [];
+		forEachCell(this, scope, (x) => values.push(x));
+		let max = Math.max(...values);
+		if (max < 0) max = 0;
+		let range = max;
+		const min = Math.min(...values);
+		if (min < 0) range = max - min;
+		const scaler = (x) => 100 * x / (1.4 * range);
+		forEachCell(this, scope, (value, elem) => {
+			let x = value;
+			const text = elem.text();
+			const wrapper = $("<div>").css({
+				position: "relative",
+				height: "55px"
+			});
+			let bgColor = "gray";
+			let bBase = 0;
+			if (min < 0) bBase = scaler(-min);
+			if (x < 0) {
+				bBase += scaler(x);
+				bgColor = "darkred";
+				x = -x;
+			}
+			wrapper.append($("<div>").css({
+				position: "absolute",
+				bottom: bBase + "%",
+				left: 0,
+				right: 0,
+				height: scaler(x) + "%",
+				"background-color": bgColor
+			}));
+			wrapper.append($("<div>").text(text).css({
+				position: "relative",
+				"padding-left": "5px",
+				"padding-right": "5px"
+			}));
+			elem.css({
+				padding: 0,
+				"padding-top": "5px",
+				"text-align": "center"
+			}).empty().append(wrapper);
+		});
+	};
+	for (let i = 0; i < numRows; i++) barcharter(`.pvtVal.row${i}`);
+	barcharter(".pvtTotal.colTotal");
+	return this;
+};
+// src/table_renderer.ts
+/**
+* The number of rows (or columns) that the header cell at keys[i][j] spans,
+* or -1 if it is covered by the cell before it
+*/
+function spanSize(keys, i, j) {
+	if (i !== 0) {
+		let noDraw = true;
+		for (let x = 0; x <= j; x++) if (keys[i - 1][x] !== keys[i][x]) noDraw = false;
+		if (noDraw) return -1;
+	}
+	let len = 0;
+	while (i + len < keys.length) {
+		let stop = false;
+		for (let x = 0; x <= j; x++) if (keys[i][x] !== keys[i + len][x]) stop = true;
+		if (stop) break;
+		len++;
+	}
+	return len;
+}
+/** Default Renderer for hierarchical table layout */
+function pivotTableRenderer(pivotData, inputOpts) {
+	var _opts$table, _opts$localeStrings$t, _opts$localeStrings;
+	const opts = $.extend(true, {}, {
+		table: {
+			clickCallback: null,
+			rowTotals: true,
+			colTotals: true
+		},
+		localeStrings: { totals: "Totals" }
+	}, inputOpts);
+	const { clickCallback, rowTotals, colTotals } = (_opts$table = opts.table) !== null && _opts$table !== void 0 ? _opts$table : {};
+	const totalsLabel = (_opts$localeStrings$t = (_opts$localeStrings = opts.localeStrings) === null || _opts$localeStrings === void 0 ? void 0 : _opts$localeStrings.totals) !== null && _opts$localeStrings$t !== void 0 ? _opts$localeStrings$t : "";
+	const { colAttrs, rowAttrs } = pivotData;
+	const rowKeys = pivotData.getRowKeys();
+	const colKeys = pivotData.getColKeys();
+	const getClickHandler = clickCallback ? (value, rowValues, colValues) => {
+		const filters = {};
+		colAttrs.forEach((attr, i) => {
+			if (colValues[i] != null) filters[attr] = colValues[i];
+		});
+		rowAttrs.forEach((attr, i) => {
+			if (rowValues[i] != null) filters[attr] = rowValues[i];
+		});
+		return (e) => clickCallback(e, value, filters, pivotData);
+	} : null;
+	const createCell = (tag, className) => {
+		const cell = document.createElement(tag);
+		cell.className = className;
+		return cell;
+	};
+	/** A cell showing the value of an aggregator */
+	const valueCell = (className, rowKey, colKey) => {
+		const aggregator = pivotData.getAggregator(rowKey, colKey);
+		const val = aggregator.value();
+		const td = createCell("td", className);
+		td.textContent = aggregator.format(val);
+		td.setAttribute("data-value", val);
+		if (getClickHandler) td.onclick = getClickHandler(val, rowKey, colKey);
+		return td;
+	};
+	const result = document.createElement("table");
+	result.className = "pvtTable";
+	const thead = document.createElement("thead");
+	colAttrs.forEach((c, j) => {
+		const tr = document.createElement("tr");
+		if (j === 0 && rowAttrs.length !== 0) {
+			const th = document.createElement("th");
+			th.setAttribute("colspan", String(rowAttrs.length));
+			th.setAttribute("rowspan", String(colAttrs.length));
+			tr.appendChild(th);
+		}
+		const axisLabel = createCell("th", "pvtAxisLabel");
+		axisLabel.textContent = c;
+		tr.appendChild(axisLabel);
+		colKeys.forEach((colKey, i) => {
+			const x = spanSize(colKeys, i, j);
+			if (x === -1) return;
+			const th = createCell("th", "pvtColLabel");
+			th.textContent = colKey[j];
+			th.setAttribute("colspan", String(x));
+			if (j === colAttrs.length - 1 && rowAttrs.length !== 0) th.setAttribute("rowspan", "2");
+			tr.appendChild(th);
+		});
+		if (j === 0 && rowTotals) {
+			const th = createCell("th", "pvtTotalLabel pvtRowTotalLabel");
+			th.innerHTML = totalsLabel;
+			th.setAttribute("rowspan", String(colAttrs.length + (rowAttrs.length === 0 ? 0 : 1)));
+			tr.appendChild(th);
+		}
+		thead.appendChild(tr);
+	});
+	if (rowAttrs.length !== 0) {
+		const tr = document.createElement("tr");
+		rowAttrs.forEach((r) => {
+			const th = createCell("th", "pvtAxisLabel");
+			th.textContent = r;
+			tr.appendChild(th);
+		});
+		const th = document.createElement("th");
+		if (colAttrs.length === 0) {
+			th.className = "pvtTotalLabel pvtRowTotalLabel";
+			th.innerHTML = totalsLabel;
+		}
+		tr.appendChild(th);
+		thead.appendChild(tr);
+	}
+	result.appendChild(thead);
+	const tbody = document.createElement("tbody");
+	rowKeys.forEach((rowKey, i) => {
+		const tr = document.createElement("tr");
+		rowKey.forEach((txt, j) => {
+			const x = spanSize(rowKeys, i, j);
+			if (x === -1) return;
+			const th = createCell("th", "pvtRowLabel");
+			th.textContent = txt;
+			th.setAttribute("rowspan", String(x));
+			if (j === rowAttrs.length - 1 && colAttrs.length !== 0) th.setAttribute("colspan", "2");
+			tr.appendChild(th);
+		});
+		colKeys.forEach((colKey, j) => {
+			tr.appendChild(valueCell(`pvtVal row${i} col${j}`, rowKey, colKey));
+		});
+		if (rowTotals || colAttrs.length === 0) {
+			const td = valueCell("pvtTotal rowTotal", rowKey, []);
+			td.setAttribute("data-for", "row" + i);
+			tr.appendChild(td);
+		}
+		tbody.appendChild(tr);
+	});
+	if (colTotals || rowAttrs.length === 0) {
+		const tr = document.createElement("tr");
+		const th = createCell("th", "pvtTotalLabel pvtColTotalLabel");
+		th.innerHTML = totalsLabel;
+		th.setAttribute("colspan", String(rowAttrs.length + (colAttrs.length === 0 ? 0 : 1)));
+		tr.appendChild(th);
+		colKeys.forEach((colKey, j) => {
+			const td = valueCell("pvtTotal colTotal", [], colKey);
+			td.setAttribute("data-for", "col" + j);
+			tr.appendChild(td);
+		});
+		if (rowTotals || colAttrs.length === 0) tr.appendChild(valueCell("pvtGrandTotal", [], []));
+		tbody.appendChild(tr);
+	}
+	result.appendChild(tbody);
+	result.setAttribute("data-numrows", String(rowKeys.length));
+	result.setAttribute("data-numcols", String(colKeys.length));
+	return result;
+}
+// src/renderers.ts
+/** The built-in renderers, all of them draw the data as a table */
+var renderers = {
+	Table: (data, opts) => pivotTableRenderer(data, opts),
+	"Table Barchart": (data, opts) => $(pivotTableRenderer(data, opts)).barchart(),
+	Heatmap: (data, opts) => $(pivotTableRenderer(data, opts)).heatmap("heatmap", opts),
+	"Row Heatmap": (data, opts) => $(pivotTableRenderer(data, opts)).heatmap("rowheatmap", opts),
+	"Col Heatmap": (data, opts) => $(pivotTableRenderer(data, opts)).heatmap("colheatmap", opts)
+};
+/** The built-in locale is English, others are added by the pivottablexp.xx.js files */
+var locales = { en: {
+	aggregators,
+	renderers,
+	localeStrings: {
+		renderError: "An error occurred rendering the PivotTable results.",
+		computeError: "An error occurred computing the PivotTable results.",
+		uiRenderError: "An error occurred rendering the PivotTable UI.",
+		selectAll: "Select All",
+		selectNone: "Select None",
+		tooMany: "(too many to list)",
+		filterResults: "Filter values",
+		apply: "Apply",
+		cancel: "Cancel",
+		totals: "Totals",
+		vs: "vs",
+		by: "by"
+	}
+} };
+// \0@oxc-project+runtime@0.160.0/helpers/esm/typeof.js
+function _typeof(o) {
+	"@babel/helpers - typeof";
+	return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function(o) {
+		return typeof o;
+	} : function(o) {
+		return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
+	}, _typeof(o);
+}
+// \0@oxc-project+runtime@0.160.0/helpers/esm/toPrimitive.js
+function toPrimitive(t, e) {
+	if ("object" != _typeof(t) || !t) return t;
+	var r;
+	if ("undefined" != typeof Symbol && void 0 !== (r = t[Symbol.toPrimitive])) {
+		var i = r.call(t, e || "default");
+		if ("object" != _typeof(i)) return i;
+		throw new TypeError("@@toPrimitive must return a primitive value.");
+	}
+	return ("string" === e ? String : Number)(t);
+}
+// \0@oxc-project+runtime@0.160.0/helpers/esm/toPropertyKey.js
+function toPropertyKey(t) {
+	var i = toPrimitive(t, "string");
+	return "symbol" == _typeof(i) ? i : i + "";
+}
+// \0@oxc-project+runtime@0.160.0/helpers/esm/defineProperty.js
+function _defineProperty(e, r, t) {
+	return (r = toPropertyKey(r)) in e ? Object.defineProperty(e, r, {
+		value: t,
+		enumerable: !0,
+		configurable: !0,
+		writable: !0
+	}) : e[r] = t, e;
+}
+// src/pivotdata.ts
+var KEY_SEPARATOR = String.fromCharCode(0);
+var isJQuery = (x) => x instanceof $;
+var flatten = (key) => key.join(KEY_SEPARATOR);
+/**
+* Data Model class: accumulates the records into a tree of aggregators,
+* indexed by the (flattened) row and column keys
+*/
+var PivotData = class PivotData {
+	constructor(input, opts = {}) {
+		var _opts$aggregator, _opts$aggregatorName, _opts$cols, _opts$rows, _opts$vals, _opts$sorters, _opts$rowOrder, _opts$colOrder, _opts$derivedAttribut, _opts$filter;
+		_defineProperty(this, "input", void 0);
+		_defineProperty(this, "aggregator", void 0);
+		_defineProperty(this, "aggregatorName", void 0);
+		_defineProperty(this, "colAttrs", void 0);
+		_defineProperty(this, "rowAttrs", void 0);
+		_defineProperty(this, "valAttrs", void 0);
+		_defineProperty(this, "sorters", void 0);
+		_defineProperty(this, "rowOrder", void 0);
+		_defineProperty(this, "colOrder", void 0);
+		_defineProperty(this, "derivedAttributes", void 0);
+		_defineProperty(this, "filter", void 0);
+		_defineProperty(this, "tree", {});
+		_defineProperty(this, "rowKeys", []);
+		_defineProperty(this, "colKeys", []);
+		_defineProperty(this, "rowTotals", {});
+		_defineProperty(this, "colTotals", {});
+		_defineProperty(this, "allTotal", void 0);
+		_defineProperty(this, "sorted", false);
+		_defineProperty(this, "arrSort", (attrs) => {
+			const sorters = attrs.map((a) => getSort(this.sorters, a));
+			return (a, b) => {
+				for (let i = 0; i < sorters.length; i++) {
+					const comparison = sorters[i](a[i], b[i]);
+					if (comparison !== 0) return comparison;
+				}
+				return 0;
+			};
+		});
+		_defineProperty(this, "sortKeys", () => {
+			if (this.sorted) return;
+			this.sorted = true;
+			const v = (r, c) => this.getAggregator(r, c).value();
+			switch (this.rowOrder) {
+				case "value_a_to_z":
+					this.rowKeys.sort((a, b) => naturalSort(v(a, []), v(b, [])));
+					break;
+				case "value_z_to_a":
+					this.rowKeys.sort((a, b) => -naturalSort(v(a, []), v(b, [])));
+					break;
+				default: this.rowKeys.sort(this.arrSort(this.rowAttrs));
+			}
+			switch (this.colOrder) {
+				case "value_a_to_z":
+					this.colKeys.sort((a, b) => naturalSort(v([], a), v([], b)));
+					break;
+				case "value_z_to_a":
+					this.colKeys.sort((a, b) => -naturalSort(v([], a), v([], b)));
+					break;
+				default: this.colKeys.sort(this.arrSort(this.colAttrs));
+			}
+		});
+		_defineProperty(this, "getColKeys", () => {
+			this.sortKeys();
+			return this.colKeys;
+		});
+		_defineProperty(this, "getRowKeys", () => {
+			this.sortKeys();
+			return this.rowKeys;
+		});
+		_defineProperty(
+			this,
+			/** The aggregator of a cell; empty keys select the totals */
+			"getAggregator",
+			(rowKey, colKey) => {
+				var _agg;
+				const flatRowKey = flatten(rowKey);
+				const flatColKey = flatten(colKey);
+				let agg;
+				if (rowKey.length === 0 && colKey.length === 0) agg = this.allTotal;
+				else if (rowKey.length === 0) agg = this.colTotals[flatColKey];
+				else if (colKey.length === 0) agg = this.rowTotals[flatRowKey];
+				else {
+					var _this$tree$flatRowKey;
+					agg = (_this$tree$flatRowKey = this.tree[flatRowKey]) === null || _this$tree$flatRowKey === void 0 ? void 0 : _this$tree$flatRowKey[flatColKey];
+				}
+				return (_agg = agg) !== null && _agg !== void 0 ? _agg : {
+					push: () => void 0,
+					value: () => null,
+					format: () => ""
+				};
+			}
+		);
+		this.input = input;
+		this.aggregator = (_opts$aggregator = opts.aggregator) !== null && _opts$aggregator !== void 0 ? _opts$aggregator : aggregatorTemplates.count()();
+		this.aggregatorName = (_opts$aggregatorName = opts.aggregatorName) !== null && _opts$aggregatorName !== void 0 ? _opts$aggregatorName : "Count";
+		this.colAttrs = (_opts$cols = opts.cols) !== null && _opts$cols !== void 0 ? _opts$cols : [];
+		this.rowAttrs = (_opts$rows = opts.rows) !== null && _opts$rows !== void 0 ? _opts$rows : [];
+		this.valAttrs = (_opts$vals = opts.vals) !== null && _opts$vals !== void 0 ? _opts$vals : [];
+		this.sorters = (_opts$sorters = opts.sorters) !== null && _opts$sorters !== void 0 ? _opts$sorters : {};
+		this.rowOrder = (_opts$rowOrder = opts.rowOrder) !== null && _opts$rowOrder !== void 0 ? _opts$rowOrder : "key_a_to_z";
+		this.colOrder = (_opts$colOrder = opts.colOrder) !== null && _opts$colOrder !== void 0 ? _opts$colOrder : "key_a_to_z";
+		this.derivedAttributes = (_opts$derivedAttribut = opts.derivedAttributes) !== null && _opts$derivedAttribut !== void 0 ? _opts$derivedAttribut : {};
+		this.filter = (_opts$filter = opts.filter) !== null && _opts$filter !== void 0 ? _opts$filter : (() => true);
+		this.allTotal = this.aggregator(this, [], []);
+		PivotData.forEachRecord(this.input, this.derivedAttributes, (record) => {
+			if (this.filter(record)) this.processRecord(record);
+		});
+	}
+	/** Calls f with every record of the input: arrays, functions or jQuery selections of tables */
+	static forEachRecord(input, derivedAttributes, f) {
+		let addRecord = f;
+		if (derivedAttributes && !$.isEmptyObject(derivedAttributes)) addRecord = (record) => {
+			for (const k in derivedAttributes) {
+				var _derivedAttributes$k;
+				record[k] = (_derivedAttributes$k = derivedAttributes[k](record)) !== null && _derivedAttributes$k !== void 0 ? _derivedAttributes$k : record[k];
+			}
+			f(record);
+		};
+		if (typeof input === "function") input(addRecord);
+		else if (Array.isArray(input)) {
+			if (Array.isArray(input[0])) {
+				const [header, ...rows] = input;
+				for (const compactRecord of rows) {
+					const record = {};
+					header.forEach((attr, j) => {
+						record[attr] = compactRecord[j];
+					});
+					addRecord(record);
+				}
+			} else for (const record of input) addRecord(record);
+		} else if (isJQuery(input)) {
+			const tblCols = [];
+			$("thead > tr > th", input).each(function() {
+				tblCols.push($(this).text());
+			});
+			$("tbody > tr", input).each(function() {
+				const record = {};
+				$("td", this).each(function(j) {
+					record[tblCols[j]] = $(this).text();
+				});
+				addRecord(record);
+			});
+		} else throw new Error("unknown input format");
+	}
+	forEachMatchingRecord(criteria, callback) {
+		PivotData.forEachRecord(this.input, this.derivedAttributes, (record) => {
+			if (!this.filter(record)) return;
+			for (const k in criteria) {
+				var _record$k;
+				if (criteria[k] !== ((_record$k = record[k]) !== null && _record$k !== void 0 ? _record$k : "null")) return;
+			}
+			callback(record);
+		});
+	}
+	/** This code is called in a tight loop */
+	processRecord(record) {
+		const colKey = this.colAttrs.map((x) => {
+			var _record$x;
+			return (_record$x = record[x]) !== null && _record$x !== void 0 ? _record$x : "null";
+		});
+		const rowKey = this.rowAttrs.map((x) => {
+			var _record$x2;
+			return (_record$x2 = record[x]) !== null && _record$x2 !== void 0 ? _record$x2 : "null";
+		});
+		const flatRowKey = flatten(rowKey);
+		const flatColKey = flatten(colKey);
+		this.allTotal.push(record);
+		if (rowKey.length !== 0) {
+			if (!this.rowTotals[flatRowKey]) {
+				this.rowKeys.push(rowKey);
+				this.rowTotals[flatRowKey] = this.aggregator(this, rowKey, []);
+			}
+			this.rowTotals[flatRowKey].push(record);
+		}
+		if (colKey.length !== 0) {
+			if (!this.colTotals[flatColKey]) {
+				this.colKeys.push(colKey);
+				this.colTotals[flatColKey] = this.aggregator(this, [], colKey);
+			}
+			this.colTotals[flatColKey].push(record);
+		}
+		if (colKey.length !== 0 && rowKey.length !== 0) {
+			if (!this.tree[flatRowKey]) this.tree[flatRowKey] = {};
+			if (!this.tree[flatRowKey][flatColKey]) this.tree[flatRowKey][flatColKey] = this.aggregator(this, rowKey, colKey);
+			this.tree[flatRowKey][flatColKey].push(record);
+		}
+	}
+};
+// src/state.ts
+var stateKeys = [
+	"cols",
+	"rows",
+	"vals",
+	"rowOrder",
+	"colOrder",
+	"exclusions",
+	"inclusions",
+	"aggregatorName",
+	"rendererName"
+];
+/** A plain copy of the part of the options that the user can change through the UI */
+function extractState(opts) {
+	const state = {};
+	for (const key of stateKeys) if ((opts === null || opts === void 0 ? void 0 : opts[key]) != null) state[key] = opts[key];
+	return JSON.parse(JSON.stringify(state));
+}
+function getStorage() {
+	try {
+		var _window$localStorage;
+		return (_window$localStorage = window.localStorage) !== null && _window$localStorage !== void 0 ? _window$localStorage : null;
+	} catch (_unused) {
+		return null;
+	}
+}
+function logError$1(e) {
+	console.error(e instanceof Error ? e.stack : e);
+}
+function loadState(key) {
+	if (!key) return null;
+	try {
+		var _getStorage;
+		const json = (_getStorage = getStorage()) === null || _getStorage === void 0 ? void 0 : _getStorage.getItem(key);
+		return json ? extractState(JSON.parse(json)) : null;
+	} catch (e) {
+		logError$1(e);
+		return null;
+	}
+}
+function saveState(key, opts) {
+	if (!key) return;
+	try {
+		var _getStorage2;
+		(_getStorage2 = getStorage()) === null || _getStorage2 === void 0 || _getStorage2.setItem(key, JSON.stringify(extractState(opts)));
+	} catch (e) {
+		logError$1(e);
+	}
+}
+function clearSavedState(key) {
+	if (!key) return;
+	try {
+		var _getStorage3;
+		(_getStorage3 = getStorage()) === null || _getStorage3 === void 0 || _getStorage3.removeItem(key);
+	} catch (e) {
+		logError$1(e);
+	}
+}
+// src/ui.ts
+var ordering = {
+	key_a_to_z: {
+		rowSymbol: "&varr;",
+		colSymbol: "&harr;",
+		next: "value_a_to_z"
+	},
+	value_a_to_z: {
+		rowSymbol: "&darr;",
+		colSymbol: "&rarr;",
+		next: "value_z_to_a"
+	},
+	value_z_to_a: {
+		rowSymbol: "&uarr;",
+		colSymbol: "&larr;",
+		next: "key_a_to_z"
+	}
+};
+function logError(e) {
+	console.error(e instanceof Error ? e.stack : e);
+}
+/**
+* Builds the predicate behind the search box of a filter box. The search text is either
+* a substring, a comparison (>, >=, <, <=) using the sorter of the attribute, or a regex (~)
+*/
+function buildSearchPredicate(search, sorter) {
+	const compare = (prefix, accepted) => (v) => {
+		const realFilter = search.substring(prefix.length).trim();
+		if (realFilter.length === 0) return true;
+		return accepted.includes(Math.sign(sorter(v.toLowerCase(), realFilter)));
+	};
+	if (search.indexOf(">=") === 0) return compare(">=", [1, 0]);
+	if (search.indexOf("<=") === 0) return compare("<=", [-1, 0]);
+	if (search.indexOf(">") === 0) return compare(">", [1]);
+	if (search.indexOf("<") === 0) return compare("<", [-1]);
+	if (search.indexOf("~") === 0) return (v) => {
+		if (search.substring(1).trim().length === 0) return true;
+		return v.toLowerCase().match(search.substring(1)) != null;
+	};
+	return (v) => v.toLowerCase().indexOf(search) !== -1;
+}
+var openBoxes = [];
+var listeningForEscape = false;
+var isEscape = (e) => e.key === "Escape" || e.key === "Esc" || e.keyCode === 27;
+var isEnter = (e) => e.key === "Enter" || e.keyCode === 13;
+var isActivation = (e) => isEnter(e) || e.key === " " || e.key === "Spacebar" || e.keyCode === 32;
+/** One listener for the whole page: it works wherever the focus is, and closes the newest box first */
+function listenForEscape() {
+	if (listeningForEscape || typeof document === "undefined") return;
+	listeningForEscape = true;
+	document.addEventListener("keydown", (e) => {
+		while (openBoxes.length && !openBoxes[openBoxes.length - 1].isAttached()) openBoxes.pop();
+		if (!openBoxes.length || e.defaultPrevented || !isEscape(e)) return;
+		e.preventDefault();
+		openBoxes[openBoxes.length - 1].cancel();
+	});
+}
+/** Creates the draggable item of an attribute, and its (hidden) filter box */
+function createAttribute(attr, index, ctx) {
+	const { opts, attrValues, refresh } = ctx;
+	const values = Object.keys(attrValues[attr]);
+	let hasExcludedItem = false;
+	const valueList = $("<div>").addClass("pvtFilterBox").hide();
+	valueList.append($("<h4>").append($("<span>").text(attr), $("<span>").addClass("count").text(`(${values.length})`)));
+	if (values.length > opts.menuLimit) valueList.append($("<p>").html(opts.localeStrings.tooMany));
+	else {
+		if (values.length > 5) {
+			const controls = $("<p>").appendTo(valueList);
+			const sorter = getSort(opts.sorters, attr);
+			$("<input>", { type: "text" }).appendTo(controls).attr({
+				placeholder: opts.localeStrings.filterResults,
+				class: "pvtSearch"
+			}).on("keyup", function() {
+				const accept = buildSearchPredicate(String($(this).val()).toLowerCase().trim(), sorter);
+				valueList.find(".pvtCheckContainer p label span.value").each(function() {
+					const item = $(this).parent().parent();
+					if (accept($(this).text())) item.show();
+					else item.hide();
+				});
+			});
+			controls.append($("<br>"));
+			$("<button>", { type: "button" }).appendTo(controls).html(opts.localeStrings.selectAll).on("click", () => {
+				valueList.find("input:visible:not(:checked)").prop("checked", true).toggleClass("changed");
+				return false;
+			});
+			$("<button>", { type: "button" }).appendTo(controls).html(opts.localeStrings.selectNone).on("click", () => {
+				valueList.find("input:visible:checked").prop("checked", false).toggleClass("changed");
+				return false;
+			});
+		}
+		const checkContainer = $("<div>").addClass("pvtCheckContainer").appendTo(valueList);
+		for (const value of values.sort(getSort(opts.sorters, attr))) {
+			const valueCount = attrValues[attr][value];
+			const filterItem = $("<label>");
+			let filterItemExcluded = false;
+			if (opts.inclusions[attr]) filterItemExcluded = !opts.inclusions[attr].includes(value);
+			else if (opts.exclusions[attr]) filterItemExcluded = opts.exclusions[attr].includes(value);
+			hasExcludedItem || (hasExcludedItem = filterItemExcluded);
+			$("<input>").attr("type", "checkbox").addClass("pvtFilter").prop("checked", !filterItemExcluded).data("filter", [attr, value]).appendTo(filterItem).on("change", function() {
+				$(this).toggleClass("changed");
+			});
+			filterItem.append($("<span>").addClass("value").text(value));
+			filterItem.append($("<span>").addClass("count").text("(" + valueCount + ")"));
+			checkContainer.append($("<p>").append(filterItem));
+		}
+	}
+	const attrElem = $("<li>").addClass(`axis_${index}`);
+	const trigger = $("<span>").addClass("pvtTriangle").attr({
+		role: "button",
+		tabindex: "0",
+		"aria-haspopup": "dialog",
+		"aria-expanded": "false",
+		"aria-label": `${opts.localeStrings.filterResults}: ${attr}`
+	}).html(" &#x25BE;");
+	valueList.attr({
+		role: "dialog",
+		"aria-label": attr,
+		tabindex: "-1"
+	});
+	const entry = {
+		cancel: () => cancelBox(),
+		isAttached: () => $.contains(document.documentElement, valueList[0])
+	};
+	const closeBox = () => {
+		const hadFocus = valueList[0].contains(document.activeElement);
+		if (valueList.find("[type='checkbox']").length > valueList.find("[type='checkbox']:checked").length) attrElem.addClass("pvtFilteredAttribute");
+		else attrElem.removeClass("pvtFilteredAttribute");
+		valueList.find(".pvtSearch").val("");
+		valueList.find(".pvtCheckContainer p").show();
+		valueList.hide();
+		trigger.attr("aria-expanded", "false");
+		const at = openBoxes.indexOf(entry);
+		if (at !== -1) openBoxes.splice(at, 1);
+		if (hadFocus) trigger[0].focus();
+	};
+	const applyBox = () => {
+		if (valueList.find(".changed").removeClass("changed").length) refresh();
+		closeBox();
+	};
+	const cancelBox = () => {
+		valueList.find(".changed:checked").removeClass("changed").prop("checked", false);
+		valueList.find(".changed:not(:checked)").removeClass("changed").prop("checked", true);
+		closeBox();
+	};
+	const finalButtons = $("<p>").appendTo(valueList);
+	if (values.length <= opts.menuLimit) $("<button>", { type: "button" }).text(opts.localeStrings.apply).appendTo(finalButtons).on("click", applyBox);
+	$("<button>", { type: "button" }).text(opts.localeStrings.cancel).appendTo(finalButtons).on("click", cancelBox);
+	valueList.on("keydown", (e) => {
+		if (!isEnter(e) || values.length > opts.menuLimit || $(e.target).is("button, textarea, select")) return;
+		e.preventDefault();
+		applyBox();
+	});
+	const openBox = (fromKeyboard) => {
+		var _first$;
+		const { left, top } = trigger.position();
+		valueList.css({
+			left: left + 10,
+			top: top + 10
+		}).show();
+		trigger.attr("aria-expanded", "true");
+		if (openBoxes.indexOf(entry) === -1) openBoxes.push(entry);
+		listenForEscape();
+		(_first$ = (fromKeyboard ? valueList.find("input.pvtSearch, input.pvtFilter, button").first() : valueList)[0]) === null || _first$ === void 0 || _first$.focus();
+	};
+	trigger.on("click", () => openBox(false)).on("keydown", (e) => {
+		if (!isActivation(e)) return;
+		e.preventDefault();
+		openBox(true);
+	});
+	attrElem.append($("<span>").addClass("pvtAttr").text(attr).data("attrName", attr).append(trigger));
+	if (hasExcludedItem) attrElem.addClass("pvtFilteredAttribute");
+	return {
+		attrElem,
+		valueList
+	};
+}
+/**
+* Pivot Table UI: calls Pivot Table core with options set by user
+*/
+function pivotUI(el, input, inputOpts, overwrite = false, locale = "en") {
+	if (locales[locale] == null) locale = "en";
+	const defaults = {
+		derivedAttributes: {},
+		aggregators: locales[locale].aggregators,
+		renderers: locales[locale].renderers,
+		hiddenAttributes: [],
+		hiddenFromAggregators: [],
+		hiddenFromDragDrop: [],
+		menuLimit: 500,
+		cols: [],
+		rows: [],
+		vals: [],
+		rowOrder: "key_a_to_z",
+		colOrder: "key_a_to_z",
+		dataClass: PivotData,
+		exclusions: {},
+		inclusions: {},
+		unusedAttrsVertical: 85,
+		autoSortUnusedAttrs: false,
+		sortAttributes: false,
+		storageKey: null,
+		onRefresh: null,
+		showUI: true,
+		filter: () => true,
+		sorters: {}
+	};
+	const localeStrings = $.extend(true, {}, locales.en.localeStrings, locales[locale].localeStrings);
+	const localeDefaults = {
+		rendererOptions: { localeStrings },
+		localeStrings
+	};
+	const existingOpts = el.data("pivotUIOptions");
+	let opts;
+	if (existingOpts == null || overwrite) {
+		const savedState = loadState(inputOpts === null || inputOpts === void 0 ? void 0 : inputOpts.storageKey);
+		opts = $.extend(true, {}, localeDefaults, $.extend({}, defaults, inputOpts, savedState));
+	} else opts = existingOpts;
+	try {
+		const attrValues = {};
+		const materializedInput = [];
+		let recordsProcessed = 0;
+		PivotData.forEachRecord(input, opts.derivedAttributes, (record) => {
+			if (!opts.filter(record)) return;
+			materializedInput.push(record);
+			for (const attr of Object.keys(record)) if (attrValues[attr] == null) {
+				attrValues[attr] = {};
+				if (recordsProcessed > 0) attrValues[attr]["null"] = recordsProcessed;
+			}
+			for (const attr in attrValues) {
+				var _record$attr, _attrValues$attr, _attrValues$attr$valu;
+				const value = (_record$attr = record[attr]) !== null && _record$attr !== void 0 ? _record$attr : "null";
+				(_attrValues$attr$valu = (_attrValues$attr = attrValues[attr])[value]) !== null && _attrValues$attr$valu !== void 0 || (_attrValues$attr[value] = 0);
+				attrValues[attr][value]++;
+			}
+			recordsProcessed++;
+		});
+		const uiTable = $("<table>", { class: "pvtUi" }).attr("cellpadding", 5);
+		const rendererControl = $("<td>").addClass("pvtUiCell");
+		const renderer = $("<select>").addClass("pvtRenderer").appendTo(rendererControl).on("change", () => refresh());
+		for (const x of Object.keys(opts.renderers)) $("<option>").val(x).html(x).appendTo(renderer);
+		const unused = $("<td>").addClass("pvtAxisContainer pvtUnused pvtUiCell");
+		const shownAttributes = Object.keys(attrValues).filter((a) => !opts.hiddenAttributes.includes(a));
+		if (opts.sortAttributes) shownAttributes.sort(naturalSort);
+		const shownInAggregators = shownAttributes.filter((c) => !opts.hiddenFromAggregators.includes(c));
+		const shownInDragDrop = shownAttributes.filter((c) => !opts.hiddenFromDragDrop.includes(c));
+		let unusedAttrsVerticalAutoOverride = false;
+		const unusedAttrsVerticalAutoCutoff = opts.unusedAttrsVertical === "auto" ? 120 : parseInt(String(opts.unusedAttrsVertical));
+		if (!isNaN(unusedAttrsVerticalAutoCutoff)) {
+			let attrLength = 0;
+			for (const a of shownInDragDrop) attrLength += a.length;
+			unusedAttrsVerticalAutoOverride = attrLength > unusedAttrsVerticalAutoCutoff;
+		}
+		const unusedVertical = opts.unusedAttrsVertical === true || unusedAttrsVerticalAutoOverride;
+		unused.addClass(unusedVertical ? "pvtVertList" : "pvtHorizList");
+		shownInDragDrop.forEach((attr, i) => {
+			const { attrElem, valueList } = createAttribute(attr, i, {
+				opts,
+				attrValues,
+				refresh: () => refresh()
+			});
+			unused.append(attrElem).append(valueList);
+		});
+		const tr1 = $("<tr>").appendTo(uiTable);
+		const aggregator = $("<select>").addClass("pvtAggregator").on("change", () => refresh());
+		for (const x of Object.keys(opts.aggregators)) aggregator.append($("<option>").val(x).html(x));
+		const orderArrow = (className, order, symbol) => $("<a>", { role: "button" }).addClass(className).data("order", order).html(ordering[order][symbol]).on("click", function() {
+			const next = ordering[$(this).data("order")].next;
+			$(this).data("order", next);
+			$(this).html(ordering[next][symbol]);
+			refresh();
+		});
+		const rowOrderArrow = orderArrow("pvtRowOrder", opts.rowOrder, "rowSymbol");
+		const colOrderArrow = orderArrow("pvtColOrder", opts.colOrder, "colSymbol");
+		$("<td>").addClass("pvtVals pvtUiCell").appendTo(tr1).append(aggregator).append(rowOrderArrow).append(colOrderArrow).append($("<br>"));
+		$("<td>").addClass("pvtAxisContainer pvtHorizList pvtCols pvtUiCell").appendTo(tr1);
+		const tr2 = $("<tr>").appendTo(uiTable);
+		tr2.append($("<td>").addClass("pvtAxisContainer pvtRows pvtUiCell").attr("valign", "top"));
+		const pivotTable = $("<td>").attr("valign", "top").addClass("pvtRendererArea").appendTo(tr2);
+		if (unusedVertical) {
+			uiTable.find("tr:nth-child(1)").prepend(rendererControl);
+			uiTable.find("tr:nth-child(2)").prepend(unused);
+		} else uiTable.prepend($("<tr>").append(rendererControl).append(unused));
+		el.empty().append(uiTable);
+		for (const x of opts.cols) el.find(".pvtCols").append(el.find(`.axis_${shownInDragDrop.indexOf(x)}`));
+		for (const x of opts.rows) el.find(".pvtRows").append(el.find(`.axis_${shownInDragDrop.indexOf(x)}`));
+		if (opts.aggregatorName != null) el.find(".pvtAggregator").val(opts.aggregatorName);
+		if (opts.rendererName != null) el.find(".pvtRenderer").val(opts.rendererName);
+		if (!opts.showUI) el.find(".pvtUiCell").hide();
+		let initialRender = true;
+		const refreshDelayed = () => {
+			var _opts$aggregators$agg, _opts$onRefresh;
+			const subopts = {
+				derivedAttributes: opts.derivedAttributes,
+				localeStrings: opts.localeStrings,
+				rendererOptions: opts.rendererOptions,
+				sorters: opts.sorters,
+				cols: [],
+				rows: [],
+				dataClass: opts.dataClass
+			};
+			const aggregatorName = aggregator.val();
+			let numInputsToProcess = (_opts$aggregators$agg = opts.aggregators[aggregatorName]([])().numInputs) !== null && _opts$aggregators$agg !== void 0 ? _opts$aggregators$agg : 0;
+			let vals = [];
+			el.find(".pvtRows li span.pvtAttr").each(function() {
+				subopts.rows.push($(this).data("attrName"));
+			});
+			el.find(".pvtCols li span.pvtAttr").each(function() {
+				subopts.cols.push($(this).data("attrName"));
+			});
+			el.find(".pvtVals select.pvtAttrDropdown").each(function() {
+				if (numInputsToProcess === 0) $(this).remove();
+				else {
+					numInputsToProcess--;
+					if ($(this).val() !== "") vals.push($(this).val());
+				}
+			});
+			if (numInputsToProcess !== 0) {
+				const pvtVals = el.find(".pvtVals");
+				for (let x = 0; x < numInputsToProcess; x++) {
+					const newDropdown = $("<select>").addClass("pvtAttrDropdown").append($("<option>")).on("change", () => refresh());
+					for (const attr of shownInAggregators) newDropdown.append($("<option>").val(attr).text(attr));
+					pvtVals.append(newDropdown);
+				}
+			}
+			if (initialRender) {
+				vals = opts.vals;
+				el.find(".pvtVals select.pvtAttrDropdown").each(function(i) {
+					$(this).val(vals[i]);
+				});
+				initialRender = false;
+			}
+			subopts.aggregatorName = aggregatorName;
+			subopts.vals = vals;
+			subopts.aggregator = opts.aggregators[aggregatorName](vals);
+			subopts.renderer = opts.renderers[renderer.val()];
+			subopts.rowOrder = rowOrderArrow.data("order");
+			subopts.colOrder = colOrderArrow.data("order");
+			const exclusions = {};
+			el.find("input.pvtFilter").not(":checked").each(function() {
+				var _exclusions$attr;
+				const [attr, value] = $(this).data("filter");
+				((_exclusions$attr = exclusions[attr]) !== null && _exclusions$attr !== void 0 ? _exclusions$attr : exclusions[attr] = []).push(value);
+			});
+			const inclusions = {};
+			el.find("input.pvtFilter:checked").each(function() {
+				var _inclusions$attr;
+				const [attr, value] = $(this).data("filter");
+				if (exclusions[attr] != null) ((_inclusions$attr = inclusions[attr]) !== null && _inclusions$attr !== void 0 ? _inclusions$attr : inclusions[attr] = []).push(value);
+			});
+			subopts.filter = (record) => {
+				if (!opts.filter(record)) return false;
+				for (const k in exclusions) {
+					var _record$k;
+					if (exclusions[k].includes("" + ((_record$k = record[k]) !== null && _record$k !== void 0 ? _record$k : "null"))) return false;
+				}
+				return true;
+			};
+			pivotTable.pivot(materializedInput, subopts);
+			const pivotUIOptions = $.extend({}, opts, {
+				cols: subopts.cols,
+				rows: subopts.rows,
+				colOrder: subopts.colOrder,
+				rowOrder: subopts.rowOrder,
+				vals,
+				exclusions,
+				inclusions,
+				inclusionsInfo: inclusions,
+				aggregatorName,
+				rendererName: renderer.val()
+			});
+			el.data("pivotUIOptions", pivotUIOptions);
+			saveState(opts.storageKey, pivotUIOptions);
+			if (opts.autoSortUnusedAttrs) {
+				const unusedAttrsContainer = el.find("td.pvtUnused.pvtAxisContainer");
+				const items = unusedAttrsContainer.children("li").get().sort((a, b) => naturalSort($(a).text(), $(b).text()));
+				unusedAttrsContainer.append(items);
+			}
+			pivotTable.css("opacity", 1);
+			(_opts$onRefresh = opts.onRefresh) === null || _opts$onRefresh === void 0 || _opts$onRefresh.call(opts, pivotUIOptions);
+		};
+		const refresh = () => {
+			pivotTable.css("opacity", .5);
+			setTimeout(refreshDelayed, 10);
+		};
+		refresh();
+		el.find(".pvtAxisContainer").sortable({
+			update: (_e, ui) => {
+				if (ui.sender == null) refresh();
+			},
+			connectWith: el.find(".pvtAxisContainer"),
+			items: "li",
+			placeholder: "pvtPlaceholder"
+		});
+	} catch (e) {
+		logError(e);
+		el.html(opts.localeStrings.uiRenderError);
+	}
+	return el;
+}
+$.fn.pivotUI = function(input, inputOpts, overwrite, locale) {
+	return pivotUI(this, input, inputOpts, overwrite, locale);
+};
+// src/pivot.ts
+$.pivotUtilities = {
+	aggregatorTemplates,
+	aggregators,
+	renderers,
+	derivers,
+	locales,
+	naturalSort,
+	numberFormat,
+	sortAs,
+	PivotData,
+	extractState,
+	loadState,
+	saveState,
+	clearSavedState
+};
+/**
+* Pivot Table core: create PivotData object and call Renderer on it
+*/
+$.fn.pivot = function(input, inputOpts, locale = "en") {
+	if (locales[locale] == null) locale = "en";
+	const defaults = {
+		cols: [],
+		rows: [],
+		vals: [],
+		rowOrder: "key_a_to_z",
+		colOrder: "key_a_to_z",
+		dataClass: PivotData,
+		filter: () => true,
+		aggregator: aggregatorTemplates.count()(),
+		aggregatorName: "Count",
+		sorters: {},
+		derivedAttributes: {},
+		renderer: pivotTableRenderer
+	};
+	const localeStrings = $.extend(true, {}, locales.en.localeStrings, locales[locale].localeStrings);
+	const localeDefaults = {
+		rendererOptions: { localeStrings },
+		localeStrings
+	};
+	const opts = $.extend(true, {}, localeDefaults, $.extend({}, defaults, inputOpts));
+	let result;
+	try {
+		const pivotData = new opts.dataClass(input, opts);
+		try {
+			result = opts.renderer(pivotData, opts.rendererOptions);
+		} catch (e) {
+			console.error(e instanceof Error ? e.stack : e);
+			result = $("<span>").html(opts.localeStrings.renderError);
+		}
+	} catch (e) {
+		console.error(e instanceof Error ? e.stack : e);
+		result = $("<span>").html(opts.localeStrings.computeError);
+	}
+	const x = this[0];
+	while (x.hasChildNodes()) x.removeChild(x.lastChild);
+	return this.append(result);
+};
+export { PivotData, aggregatorTemplates, aggregators, clearSavedState, derivers, extractState, loadState, locales, naturalSort, numberFormat, renderers, saveState, sortAs };
+
+//# sourceMappingURL=pivottablexp.mjs.map

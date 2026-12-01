@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>TSV export | PivotTableXP examples</title>
+        <link rel="stylesheet" href="assets/site.css">
+        <script src="assets/examples.js"></script>
+        <script src="assets/site.js"></script>
+        <!-- external libs from cdnjs -->
+        <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+        <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/jqueryui/1.13.2/jquery-ui.min.js"></script>
+
+        <!-- PivotTableXP libs from ../dist -->
+        <link rel="stylesheet" type="text/css" href="../dist/pivottablexp.css">
+        <!-- optional: the modern look and feel (load it after pivottablexp.css) -->
+        <link rel="stylesheet" type="text/css" href="../dist/pivottablexp.modern.css">
+        <script type="text/javascript" src="../dist/pivottablexp.js"></script>
+        <script type="text/javascript" src="../dist/pivottablexp.export_renderers.js"></script>
+
+        <!-- optional: mobile support with jqueryui-touch-punch -->
+        <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/jqueryui-touch-punch/0.2.3/jquery.ui.touch-punch.min.js"></script>
+    </head>
+    <body>
+        <script type="text/javascript">
+    // When using the 'TSV Export' Renderer, you can
+    // copy from this textarea straight into Excel.
+
+    $(function(){
+        var renderers = $.extend($.pivotUtilities.renderers,
+            $.pivotUtilities.export_renderers);
+
+        $.getJSON("mps.json", function(mps) {
+            $("#output").pivotUI(mps, {
+                renderers: renderers,
+                cols: ["Party"], rows: ["Province"],
+                rendererName: "TSV Export"
+            });
+        });
+     });
+        </script>
+
+        <div id="output"></div>
+
+    </body>
+</html>

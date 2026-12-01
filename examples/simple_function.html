@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>pivot() fed by a function | PivotTableXP examples</title>
+        <link rel="stylesheet" href="assets/site.css">
+        <script src="assets/examples.js"></script>
+        <script src="assets/site.js"></script>
+            <!-- external libs from cdnjs -->
+            <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+            <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/jqueryui/1.13.2/jquery-ui.min.js"></script>
+
+            <!-- PivotTableXP libs from ../dist -->
+            <link rel="stylesheet" type="text/css" href="../dist/pivottablexp.css">
+            <!-- optional: the modern look and feel (load it after pivottablexp.css) -->
+            <link rel="stylesheet" type="text/css" href="../dist/pivottablexp.modern.css">
+            <script type="text/javascript" src="../dist/pivottablexp.js"></script>
+    </head>
+
+    <body>
+        <script type="text/javascript">
+    // This example uses a function to provide the input values to pivot()
+
+    $(function () {
+        var lookupColour = ["blue", "yellow"];
+            var rawData = [
+            { color: 0, shape: "circle"},
+            { color: 1, shape: "circle"},
+            { color: 1, shape: "circle"},
+            { color: 0, shape: "triangle"},
+            { color: 0, shape: "triangle"},
+            { color: 1, shape: "triangle"}
+            ];
+        var inputFunction = function (callback) {
+            rawData.forEach(function (element, index) {
+                callback({
+                    color: lookupColour[element.color],
+                    shape: element.shape
+                });
+            });
+        };
+
+        $("#output").pivot(inputFunction, {
+            rows: ["color"],
+            cols: ["shape"]
+        });
+    });
+        </script>
+
+        <div id="output"></div>
+
+    </body>
+
+</html>

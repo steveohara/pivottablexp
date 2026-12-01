@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html>
+    <head>
+        <title>Pivot viewer | PivotTableXP examples</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <!-- external libs from cdnjs -->
+        <link rel="stylesheet" type="text/css" href="https://cdnjs.cloudflare.com/ajax/libs/c3/0.4.11/c3.min.css">
+        <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/d3/3.5.5/d3.min.js"></script>
+        <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/c3/0.4.11/c3.min.js"></script>
+        <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+        <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/jqueryui/1.13.2/jquery-ui.min.js"></script>
+
+        <!-- PivotTableXP libs from ../dist -->
+        <link rel="stylesheet" type="text/css" href="../dist/pivottablexp.css">
+        <!-- optional: the modern look and feel (load it after pivottablexp.css) -->
+        <link rel="stylesheet" type="text/css" href="../dist/pivottablexp.modern.css">
+        <link rel="stylesheet" type="text/css" href="../dist/pivottablexp.viewer.css">
+        <script type="text/javascript" src="../dist/pivottablexp.js"></script>
+        <script type="text/javascript" src="../dist/pivottablexp.c3_renderers.js"></script>
+        <script type="text/javascript" src="../dist/pivottablexp.viewer.js"></script>
+
+        <!-- optional: mobile support with jqueryui-touch-punch -->
+        <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/jqueryui-touch-punch/0.2.3/jquery.ui.touch-punch.min.js"></script>
+        <style>
+            .viewer-bar { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; padding: 10px 16px; margin: -5px -5px 8px;
+                font: 14px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--pvt-surface-2); color: var(--pvt-muted); border-bottom: 1px solid var(--pvt-border); }
+            .viewer-bar a { color: var(--pvt-accent); font-weight: 600; text-decoration: none; }
+            .viewer-bar kbd { font: 12px ui-monospace, Menlo, Consolas, monospace; background: var(--pvt-surface); color: var(--pvt-text); border: 1px solid var(--pvt-border-strong); border-radius: 5px; padding: 1px 6px; }
+        </style>
+    </head>
+    <body>
+        <div class="viewer-bar">
+            <a href="index.html">&lsaquo; All examples</a>
+            <span><strong>Pivot viewer</strong> remembers how you leave the table.</span>
+            <span><kbd>Ctrl/Cmd</kbd>+<kbd>S</kbd> save a copy with this view</span>
+            <span><kbd>Ctrl/Cmd</kbd>+<kbd>R</kbd> reset</span>
+            <span><kbd>Ctrl/Cmd</kbd>+<kbd>H</kbd> hide the controls</span>
+        </div>
+        <div id="output"></div>
+
+        <!-- Written by Ctrl/Cmd+S: the state to start from. Optional. -->
+        <script type="application/json" id="pivotState"></script>
+
+        <script type="text/javascript">
+    // Pivot Viewer: remembers how you left the table, Ctrl/Cmd+S saves a copy
+    // of this page with the current state embedded, Ctrl/Cmd+R resets,
+    // Ctrl/Cmd+H (or the arrow on the left) shows/hides the controls.
+
+    var data = [
+        {"Province": "Quebec", "Party": "NDP", "Age": 22, "Name": "<a href=\"https://en.wikipedia.org/wiki/Laurin_Liu\">Liu, Laurin</a>", "Gender": "Female"},
+        {"Province": "Quebec", "Party": "Bloc Quebecois", "Age": 43, "Name": "Mourani, Maria", "Gender": "Female"},
+        {"Province": "Quebec", "Party": "NDP", "Age": 72, "Name": "St-Denis, Lise", "Gender": "Female"},
+        {"Province": "Ontario", "Party": "Conservative", "Age": 51, "Name": "Smith, Jane", "Gender": "Female"},
+        {"Province": "Ontario", "Party": "Liberal", "Age": 64, "Name": "Jones, Bob", "Gender": "Male"},
+        {"Province": "Alberta", "Party": "Conservative", "Age": 39, "Name": "<a href=\"javascript:alert(1)\">Not a link</a>", "Gender": "Male"}
+    ];
+
+    $(function() {
+        $("#output").pivotViewer(data, {
+            pivotUI: {
+                rows: ["Province"],
+                cols: ["Party"],
+                aggregatorName: "Count"
+            }
+        });
+    });
+        </script>
+    </body>
+</html>

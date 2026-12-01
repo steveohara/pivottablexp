@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Data from an HTML table | PivotTableXP examples</title>
+        <link rel="stylesheet" href="assets/site.css">
+        <script src="assets/examples.js"></script>
+        <script src="assets/site.js"></script>
+        <!-- external libs from cdnjs -->
+        <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+        <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/jqueryui/1.13.2/jquery-ui.min.js"></script>
+
+        <!-- PivotTableXP libs from ../dist -->
+        <link rel="stylesheet" type="text/css" href="../dist/pivottablexp.css">
+        <!-- optional: the modern look and feel (load it after pivottablexp.css) -->
+        <link rel="stylesheet" type="text/css" href="../dist/pivottablexp.modern.css">
+        <script type="text/javascript" src="../dist/pivottablexp.js"></script>
+
+        <!-- optional: mobile support with jqueryui-touch-punch -->
+        <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/jqueryui-touch-punch/0.2.3/jquery.ui.touch-punch.min.js"></script>
+    </head>
+    <body>
+        <script type="text/javascript">
+    // This example loads data from the HTML table below.
+
+    $(function(){
+        $("#output").pivotUI($("#input"),
+        {
+            rows: ["color"],
+            cols: ["shape"]
+        });
+     });
+        </script>
+
+        <div id="output"></div>
+
+        <br />
+        <h3>Input table:</h3>
+        <table id="input">
+            <thead>
+                <tr>
+                    <th>color</th>
+                    <th>shape</th>
+                    <!-- etc... -->
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><span style='color: #3b82f6;'>blue</span></td>
+                    <td><span style='font-size:20px'>&bigcirc;</span></td>
+                </tr>
+                <tr>
+                    <td><span style='color: #ef4444;'>red</span></td>
+                    <td><span style='font-size:20px'>&bigtriangleup;</span></td>
+                </tr>
+                    <!-- etc... -->
+            </tbody>
+        </table>
+
+    </body>
+</html>

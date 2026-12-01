@@ -1,0 +1,51 @@
+/* Layout for $.fn.pivotViewer (see src/viewer.ts): the page fits the window, the table scrolls on
+   its own, and an arrow shows and hides the controls. The look of the table and the interface is
+   not here: load pivottablexp.modern.css for it (or your own styles). Everything is scoped to the viewer,
+   so it does not leak into the host page. Colours use the --pvt-* tokens of pivottablexp.modern.css, with
+   plain fallbacks for when it is not loaded. */
+
+body.pvtViewerPage {
+  overflow: hidden;
+}
+
+.pvtViewer {
+  margin: 5px;
+}
+
+/* the table area scrolls on its own, its size is set by the viewer */
+.pvtViewer .pvtRendererArea {
+  display: block;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--pvt-border-strong, #aaa) transparent;
+}
+
+/* show/hide controls arrow */
+.pvtToggleUI {
+  position: fixed;
+  left: 2px;
+  top: 50%;
+  width: 0;
+  height: 0;
+  border-top: 10px solid transparent;
+  border-bottom: 10px solid transparent;
+  cursor: pointer;
+  z-index: 200;
+}
+.pvtToggleHide {
+  border-right: 10px solid var(--pvt-muted, #808080);
+}
+.pvtToggleShow {
+  border-left: 10px solid var(--pvt-muted, #808080);
+}
+
+/* links in labels */
+.pvtViewer .pvtRowLabel a,
+.pvtViewer .pvtColLabel a {
+  color: var(--pvt-accent, blue);
+  text-decoration: none;
+}
+.pvtViewer .pvtRowLabel a:hover,
+.pvtViewer .pvtColLabel a:hover {
+  text-decoration: underline;
+}

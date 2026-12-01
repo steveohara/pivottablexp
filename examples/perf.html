@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Benchmark | PivotTableXP examples</title>
+        <link rel="stylesheet" href="assets/site.css">
+        <script src="assets/examples.js"></script>
+        <script src="assets/site.js"></script>
+        <!-- external libs from cdnjs -->
+
+        <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/lodash.js/4.13.1/lodash.min.js"></script>
+        <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/benchmark/2.1.0/benchmark.min.js"></script>
+        <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+        <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/jqueryui/1.13.2/jquery-ui.min.js"></script>
+        <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/jquery-csv/0.71/jquery.csv-0.71.min.js"></script>
+
+        <!-- PivotTableXP libs from ../dist -->
+        <link rel="stylesheet" type="text/css" href="../dist/pivottablexp.css">
+        <!-- optional: the modern look and feel (load it after pivottablexp.css) -->
+        <link rel="stylesheet" type="text/css" href="../dist/pivottablexp.modern.css">
+        <script type="text/javascript" src="../dist/pivottablexp.js"></script>
+    </head>
+    <body>
+        <script type="text/javascript">
+
+    $(function(){
+        $.getJSON("mps.json", function(mps) {
+            var suite = new Benchmark.Suite;
+            suite
+            .add('PD: 1-cell', function() {
+                new $.pivotUtilities.PivotData(mps,
+                    {
+                        rows: [], cols: [],
+                        aggregator: $.pivotUtilities.aggregators.Count(),
+                        filter: function(){return true;},
+                        sorters: function(){}
+                    }
+                );
+            })
+            .add('PD: Party, Province', function() {
+                new $.pivotUtilities.PivotData(mps,
+                    {
+                        rows: ['Party', 'Province'], cols: [],
+                        aggregator: $.pivotUtilities.aggregators.Count(),
+                        filter: function(){return true;},
+                        sorters: function(){}
+                    }
+                );
+            })
+            .add('PD: Party vs Province', function() {
+                new $.pivotUtilities.PivotData(mps,
+                    {
+                        rows: ['Party'], cols: ['Province'],
+                        aggregator: $.pivotUtilities.aggregators.Count(),
+                        filter: function(){return true;},
+                        sorters: function(){}
+                    }
+                );
+            })
+            .add('PD: Party, Province vs Gender, Age', function() {
+                new $.pivotUtilities.PivotData(mps,
+                    {
+                        rows: ['Party', 'Province'], cols: ['Gender', 'Age'],
+                        aggregator: $.pivotUtilities.aggregators.Count(),
+                        filter: function(){return true;},
+                        sorters: function(){}
+                    }
+                );
+            })
+            .on('cycle', function(event) {
+              $("#output").append(String(event.target)+"\n"+"\n");
+            }).run();
+        });
+     });
+        </script>
+
+        <pre id="output"></pre>
+
+    </body>
+</html>

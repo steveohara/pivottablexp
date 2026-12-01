@@ -1,0 +1,26 @@
+{
+  "name": "pivottablexp",
+  "description": "A modern, typed pivot table for the browser: drag and drop, heatmaps and charts. Based on PivotTable.js by Nicolas Kruchten.",
+  "version": "1.0.0",
+  "main": ["dist/pivottablexp.js", "dist/pivottablexp.css"],
+  "license": "MIT",
+  "ignore": ["examples"],
+  "keywords": [
+    "pivot",
+    "crosstab",
+    "grid",
+    "table",
+    "pivottable",
+    "pivotgrid",
+    "pivotchart",
+    "jquery"
+  ],
+  "homepage": "https://github.com/steveohara/pivottablexp",
+  "repository": {
+    "type": "git",
+    "url": "git://github.com/steveohara/pivottablexp.git"
+  },
+  "dependencies": {
+    "jquery": ">=1.9.0"
+  }
+}
