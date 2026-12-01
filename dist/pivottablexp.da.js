@@ -67,7 +67,8 @@
 			tipOrderByTotalDown: "sorteret efter total, høj til lav",
 			tipOrderChange: "Klik for at ændre rækkefølgen",
 			tipToggleControls: "Vis/skjul kontrollerne",
-			tipRowTotals: "Vis kun rækker, hvis totalværdi opfylder udtrykket"
+			tipRowTotals: "Vis kun rækker, hvis totalværdi opfylder udtrykket",
+			tipColumnFilter: "Vis kun rækker, hvis værdi i denne kolonne opfylder udtrykket"
 		},
 		aggregators: {
 			Antal: tpl.count(t),

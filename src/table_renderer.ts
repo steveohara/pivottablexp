@@ -111,7 +111,11 @@ export function pivotTableRenderer(
     colKeys.forEach((colKey, i) => {
       const x = spanSize(colKeys, i, j);
       if (x === -1) return;
-      const th = createCell("th", "pvtColLabel");
+      // the lowest level of headers is one cell for each column, which is where a filter is put (see ui.ts)
+      const th = createCell(
+        "th",
+        j === colAttrs.length - 1 ? "pvtColLabel pvtColLeaf" : "pvtColLabel",
+      );
       th.textContent = colKey[j];
       th.setAttribute("colspan", String(x));
       if (j === colAttrs.length - 1 && rowAttrs.length !== 0) {

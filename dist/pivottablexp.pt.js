@@ -73,7 +73,8 @@
 			tipOrderByTotalDown: "ordenado por total, do maior para o menor",
 			tipOrderChange: "Clique para alterar a ordem",
 			tipToggleControls: "Mostrar/ocultar os controles",
-			tipRowTotals: "Mostrar apenas as linhas cujo total cumpre a expressão"
+			tipRowTotals: "Mostrar apenas as linhas cujo total cumpre a expressão",
+			tipColumnFilter: "Mostrar apenas as linhas cujo valor nesta coluna cumpre a expressão"
 		},
 		aggregators: {
 			Contagem: tpl.count(frFmtInt),

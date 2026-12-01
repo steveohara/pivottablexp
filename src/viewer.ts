@@ -62,12 +62,15 @@ declare global {
 function linkify(elems: JQuery): void {
   elems.each(function () {
     const elem = $(this);
-    if (elem.children().length > 0) return;
+    // the arrow of a column filter is not content: it is kept, and does not stop the label being a link
+    const arrows = elem.children(".pvtColFilter");
+    if (elem.children().length > arrows.length) return;
     const match = linkPattern.exec(elem.text().trim());
     if (!match) return;
     const link = $("<a>").attr("href", match[2]).text(match[4]);
     if (match[3]) link.attr({ target: "_blank", rel: "noopener noreferrer" });
-    elem.empty().append(link);
+    arrows.detach();
+    elem.empty().append(link).append(arrows);
   });
 }
 
@@ -250,7 +253,7 @@ function pivotViewer(el: JQuery, input: PivotInput, inputOpts: PivotViewerOption
 
   $(window).off("resize.pvtViewer").on("resize.pvtViewer", fit);
   // the filter box has just been opened by pivotUI's own handler
-  el.on("click", ".pvtTriangle", () => {
+  el.on("click", ".pvtTriangle, .pvtColFilter", () => {
     setTimeout(keepFilterBoxesVisible, 0);
   });
 

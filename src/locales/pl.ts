@@ -43,6 +43,7 @@ $.pivotUtilities.locales.pl = {
     tipOrderChange: "Kliknij, aby zmienić kolejność",
     tipToggleControls: "Pokaż/ukryj kontrolki",
     tipRowTotals: "Pokaż tylko wiersze, których suma spełnia wyrażenie",
+    tipColumnFilter: "Pokaż tylko wiersze, których wartość w tej kolumnie spełnia wyrażenie",
   },
 
   aggregators: {

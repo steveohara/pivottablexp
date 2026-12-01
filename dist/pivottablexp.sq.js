@@ -67,7 +67,8 @@
 			tipOrderByTotalDown: "renditur sipas totalit, nga më i madhi te më i vogli",
 			tipOrderChange: "Kliko për të ndryshuar renditjen",
 			tipToggleControls: "Shfaq/fshih kontrollet",
-			tipRowTotals: "Shfaq vetëm rreshtat që totali i tyre plotëson shprehjen"
+			tipRowTotals: "Shfaq vetëm rreshtat që totali i tyre plotëson shprehjen",
+			tipColumnFilter: "Shfaq vetëm rreshtat që vlera e tyre në këtë kolonë plotëson shprehjen"
 		},
 		aggregators: {
 			Numëro: tpl.count(frFmtInt),

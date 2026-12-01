@@ -356,39 +356,47 @@
     }
   }
 
-  /* ---------- The filter on the Totals column ---------- */
+  /* ---------- The arrows in the column headers ---------- */
 
-  /* a button beside the aggregator opens a filter box (see below) with the expression in it */
-  .pvtUi .pvtRowTotalsBox {
-    flex: none;
-    margin: 0;
-  }
-
-  .pvtUi .pvtRowTotalsButton {
+  /* an arrow in each column header, and in the Totals header, opens the same filter box, for the values
+     of that column. The rule for every button of the interface is overridden here, as this one is a small arrow. */
+  .pvtUi .pvtColFilter {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    font-weight: 500;
+    vertical-align: middle;
+    min-height: 20px;
+    margin: 0 0 0 4px;
+    padding: 0 6px;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--pvt-muted);
+    font-weight: 400;
 
-    &[aria-expanded="true"] {
-      border-color: var(--pvt-accent);
+    &::after {
+      font-size: 0.85em;
     }
 
-    .pvtRowTotalsCaret {
-      color: var(--pvt-muted);
-      font-size: 0.85em;
+    &:hover,
+    &:active,
+    &[aria-expanded="true"] {
+      border: 0;
+      background: var(--pvt-accent-soft);
+      color: var(--pvt-accent);
     }
 
     /* a filter is on: the same mark as a filtered attribute, and the expression is in the tooltip */
     &.pvtFilteredAttribute {
       background: var(--pvt-accent-soft);
-      border-color: var(--pvt-accent);
+      color: var(--pvt-accent);
       font-style: normal;
 
       &::before {
         content: "";
         width: 7px;
         height: 7px;
+        margin: 0;
         border-radius: 50%;
         background: var(--pvt-accent);
         flex: none;
@@ -400,7 +408,7 @@
 
   .pvtUi .pvtFilterBox {
     width: 300px;
-    white-space: normal; /* the Totals box is inside the aggregator area, which does not wrap */
+    white-space: normal; /* wherever the box is put, its text wraps */
     padding: 6px 8px 12px;
     background: var(--pvt-surface);
     color: var(--pvt-text);

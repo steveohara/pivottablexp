@@ -32,7 +32,8 @@
 	function linkify(elems) {
 		elems.each(function() {
 			const elem = (0, jquery.default)(this);
-			if (elem.children().length > 0) return;
+			const arrows = elem.children(".pvtColFilter");
+			if (elem.children().length > arrows.length) return;
 			const match = linkPattern.exec(elem.text().trim());
 			if (!match) return;
 			const link = (0, jquery.default)("<a>").attr("href", match[2]).text(match[4]);
@@ -40,7 +41,8 @@
 				target: "_blank",
 				rel: "noopener noreferrer"
 			});
-			elem.empty().append(link);
+			arrows.detach();
+			elem.empty().append(link).append(arrows);
 		});
 	}
 	/**
@@ -205,7 +207,7 @@
 			}
 		});
 		(0, jquery.default)(window).off("resize.pvtViewer").on("resize.pvtViewer", fit);
-		el.on("click", ".pvtTriangle", () => {
+		el.on("click", ".pvtTriangle, .pvtColFilter", () => {
 			setTimeout(keepFilterBoxesVisible, 0);
 		});
 		el.pivotUI(input, uiOpts, false, opts.locale);

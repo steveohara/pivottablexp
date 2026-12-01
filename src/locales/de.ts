@@ -41,6 +41,7 @@ $.pivotUtilities.locales.de = {
     tipOrderChange: "Klicken, um die Sortierung zu ändern",
     tipToggleControls: "Steuerelemente ein-/ausblenden",
     tipRowTotals: "Nur Zeilen anzeigen, deren Gesamtwert den Ausdruck erfüllt",
+    tipColumnFilter: "Nur Zeilen anzeigen, deren Wert in dieser Spalte den Ausdruck erfüllt",
   },
 
   aggregators: {

@@ -30,8 +30,12 @@
     // While an attribute has an expression its ticked values are switched off, and they count again when the
     // expression is cleared. It also works on an attribute with too many values to list.
     // The "expressions" option starts the page with some already applied.
-    // The "Totals" button beside the aggregator opens a box that filters the rows by their total (the Totals column):
+    // The arrow in the "Totals" header (the total of each row) opens a box that filters the rows by their total:
     // this page starts with "> 5", which leaves out the provinces with 5 or fewer members of that age. Try "> 20".
+    // The arrow in the header of each column (Female, Male) filters the rows by the value in that column, as the
+    // column filter of a spreadsheet does. The "columnExpressions" option starts with some applied: this page
+    // starts with Female ">= 1", which leaves out the provinces that have no women of that age. The headers stay,
+    // so the filter can always be changed or cleared. Try Male "> 10", or Female "is empty".
 
     $(function(){
         $.getJSON("mps.json", function(mps) {
@@ -43,6 +47,9 @@
                     "Province": "not in (Nunavut, Yukon)"
                 },
                 rowTotalsExpression: "> 5",
+                columnExpressions: {
+                    "Female": ">= 1"
+                },
                 menuLimit: 100 // "Name" has more values than this, so it only has the Expression box
             });
         });

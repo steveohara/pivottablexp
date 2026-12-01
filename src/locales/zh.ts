@@ -45,6 +45,7 @@ $.pivotUtilities.locales.zh = {
     tipOrderChange: "点击以更改排序",
     tipToggleControls: "显示/隐藏控件",
     tipRowTotals: "仅显示合计满足表达式的行",
+    tipColumnFilter: "仅显示此列中的值满足表达式的行",
   },
 
   aggregators: {

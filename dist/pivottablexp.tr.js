@@ -71,7 +71,8 @@
 			tipOrderByTotalDown: "toplama göre sıralı, yüksekten düşüğe",
 			tipOrderChange: "Sıralamayı değiştirmek için tıklayın",
 			tipToggleControls: "Denetimleri göster/gizle",
-			tipRowTotals: "Yalnızca toplamı ifadeyi sağlayan satırları göster"
+			tipRowTotals: "Yalnızca toplamı ifadeyi sağlayan satırları göster",
+			tipColumnFilter: "Yalnızca bu sütundaki değeri ifadeyi sağlayan satırları göster"
 		},
 		aggregators: {
 			Sayı: tpl.count(frFmtInt),

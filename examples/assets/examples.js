@@ -100,7 +100,7 @@ window.PIVOT_SITE = {
     {
       "id": "expressions",
       "title": "Filter with an expression",
-      "summary": "Type a test such as >= 30 and < 50 in a filter box, instead of ticking values, or hide the rows whose total fails a test.",
+      "summary": "Type a test such as >= 30 and < 50 in a filter box, instead of ticking values, hide the rows whose total fails a test, or filter the rows by the values in a column.",
       "category": "customising",
       "uses": ["jQuery UI"],
       "isNew": true

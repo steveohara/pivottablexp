@@ -16,6 +16,7 @@ const stateKeys = [
   "inclusions",
   "expressions",
   "rowTotalsExpression",
+  "columnExpressions",
   "aggregatorName",
   "rendererName",
 ] as const;

@@ -69,6 +69,8 @@ export interface LocaleStrings {
     tipToggleControls: string;
     /** Tooltip of the box that filters the rows by the value of the Totals column */
     tipRowTotals: string;
+    /** Tooltip of the arrow in a column header that filters the rows by the values of that column */
+    tipColumnFilter: string;
     /** for the table renderer */
     totals: string;
     /** for the gchart renderer */
@@ -129,6 +131,15 @@ export interface PivotUIState {
      * rest are worked out again. Does nothing while there are no row attributes. Default: "" (no filter).
      */
     rowTotalsExpression?: string;
+    /**
+     * Filter expressions for the columns of the table, by column label, for example `{ Q1: ">= 3" }`.
+     * Rows whose cell in that column does not pass the expression are left out (the cell is the value
+     * the aggregator gives, an empty cell is empty). A column that has several column attributes is
+     * named by its labels joined with " / ", for example `"2020 / Q1"`. The column headers stay, and the
+     * totals of the rest are worked out again. A label that is not a column is ignored, and is kept for
+     * when it is. Does nothing while there are no row attributes. Default: none.
+     */
+    columnExpressions?: Record<string, string>;
     aggregatorName?: string;
     rendererName?: string;
 }

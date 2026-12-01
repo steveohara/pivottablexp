@@ -94,6 +94,31 @@ table.pvtTable tbody tr td {
   color: grey;
 }
 
+/* the arrow in a column header that filters the rows by the values of that column. The button has no
+   text of its own, so that copying the table does not copy the arrows. */
+.pvtColFilter {
+  cursor: pointer;
+  border: 0;
+  background: none;
+  color: grey;
+  font: inherit;
+  margin: 0 0 0 4px;
+  padding: 0 2px;
+}
+.pvtColFilter::after {
+  content: "\25BE";
+}
+.pvtColFilter.pvtFilteredAttribute {
+  color: #333;
+}
+/* a dot as well as the colour, so a filtered column does not rely on colour alone */
+.pvtColFilter.pvtFilteredAttribute::before {
+  content: "\25CF";
+  font-size: 0.7em;
+  vertical-align: middle;
+  margin-right: 2px;
+}
+
 .pvtHorizList li {
   display: inline;
 }
@@ -150,20 +175,6 @@ table.pvtTable tbody tr td {
 .pvtFilterBox .pvtExpressionError {
   margin: 3px 10px 0;
   font-size: 12px;
-}
-
-.pvtRowTotalsBox {
-  margin-top: 5px;
-}
-.pvtRowTotalsLabel {
-  margin-right: 5px;
-}
-.pvtRowTotalsError {
-  font-size: 12px;
-  /* wraps inside the width the aggregator gives the cell, and never makes the cell wider */
-  width: 0;
-  min-width: 100%;
-  white-space: normal; /* the cell it is in does not wrap */
 }
 
 .pvtCheckContainer {

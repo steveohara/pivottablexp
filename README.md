@@ -246,7 +246,8 @@ Two additional `pivotUI()` options (not in PivotTable.js):
 * `sortAttributes: true` sorts the attribute names, so the dropdowns for aggregator inputs are in alphabetical order rather than in the order of the first record.
 * `expressions: {Age: ">= 30 and < 50"}` starts with filter expressions already applied, by attribute name. The default is none. See [Filtering with an expression](#filtering-with-an-expression). An expression that cannot be read, or that names an attribute the data does not have, is reported to the console and ignored.
 * `rowTotalsExpression: ">= 100"` starts with the rows filtered by the value of the Totals column. The default is `""` (no filter). See [Filtering the rows by their total](#filtering-the-rows-by-their-total).
-* `storageKey: "some key"` saves the UI state (rows, cols, vals, filters, expressions, the Totals filter, renderer, aggregator and sort orders) to `localStorage` on every refresh and restores it on the next call. Saved state wins over the options passed in. `$.pivotUtilities.clearSavedState(key)` forgets it.
+* `columnExpressions: {Q1: ">= 3"}` starts with the rows filtered by the value in a column, by the label of the column. The default is none. See [Filtering the rows by a column](#filtering-the-rows-by-a-column). An expression that cannot be read is reported to the console and ignored.
+* `storageKey: "some key"` saves the UI state (rows, cols, vals, filters, expressions, the Totals filter, the column filters, renderer, aggregator and sort orders) to `localStorage` on every refresh and restores it on the next call. Saved state wins over the options passed in. `$.pivotUtilities.clearSavedState(key)` forgets it.
 
 ### The filter box and the keyboard
 
@@ -274,7 +275,8 @@ The buttons and icons of the interface have tooltips (the `title` attribute), an
 | Apply | `tipApply` | `Apply the filter and close` |
 | Cancel | `tipCancel` | `Discard the changes and close` |
 | The sort arrow of the rows or the columns | `tipRows` or `tipColumns`, then one of `tipOrderByName`, `tipOrderByTotalUp` and `tipOrderByTotalDown`, then `tipOrderChange` | `Rows: sorted by name, A to Z` and, on a second line, `Click to change the order`. It follows the order as it changes. |
-| The Totals button beside the aggregator, and the text box inside its box | `tipRowTotals` (its label is `totals`, as in the table). While a filter is on, the button's tooltip ends with the expression. | `Show only the rows whose total passes the expression` |
+| The arrow in the Totals header, and the text box inside its box | `tipRowTotals` (its label is `totals`, as in the table). While a filter is on, the arrow's tooltip ends with the expression in brackets. It is also the arrow's `aria-label`. | `Show only the rows whose total passes the expression` |
+| The arrow in a column header | `tipColumnFilter`, then the label of the column, and the expression in brackets while a filter is on. It is also the arrow's `aria-label`. | `Show only the rows whose value in this column passes the expression: Q1` |
 | The arrow that shows or hides the controls ([`pivotViewer()`](#pivotviewer)) | `tipToggleControls` | `Show/hide the controls` |
 
 The arrow beside an attribute and the sort arrows have the same text as their accessible name (`aria-label`), since a symbol alone says nothing to a screen reader. The tooltips of the translations in `src/locales/` were written for this change and have not been checked by native speakers, so corrections are welcome.
@@ -388,22 +390,47 @@ $("#output").pivotUI(data, {
 
 ### Filtering the rows by their total
 
-Beside the aggregator there is a **Totals** button. It opens a small box, a filter box like the one beside an attribute. Type an expression in it, press `Enter` or Apply, and the rows whose value in the **Totals column** does not pass it are left out. This is the value the table shows at the end of each row, so it follows the aggregator: with Count it is the number of records, with Sum it is the sum, and so on. It is compared as the number itself, not the text with its formatting.
+The **Totals** header of the table (the last column, with the total of each row) has an **arrow**, like the arrows of the [column filters](#filtering-the-rows-by-a-column). It opens a small box, a filter box like the one beside an attribute. Type an expression in it, press `Enter` or Apply, and the rows whose value in the **Totals column** does not pass it are left out. This is the value the table shows at the end of each row, so it follows the aggregator: with Count it is the number of records, with Sum it is the sum, and so on. It is compared as the number itself, not the text with its formatting.
 
 * **The same words as the other expressions** (`>= 100`, `between 10 and 50`, `in (3, 6)`, `not (< 5)`, and so on). See [Filtering with an expression](#filtering-with-an-expression) for all of them.
 * **Whole rows.** A row is shown with all its cells, or not at all. With more than one row attribute, the total of each full row is tested (each line of the table).
 * **The totals are worked out again.** The totals of the columns and the grand total count only the rows that are shown, so they add up to what you can see. The other filters (ticked values and the expressions of the attributes) apply first, so the totals tested are the ones after them.
-* **Any renderer.** It filters what is drawn, so the table, the heatmaps, the charts and the exports all show the same rows.
+* **Any renderer shows the result, a table has the arrow.** The filter changes what is drawn, so the table, the heatmaps, the charts and the exports all show the same rows. The arrow is in the table renderers (Table, Table Barchart and the heatmaps), and not when `showUI` is `false` or when the table has no Totals column (`table: {rowTotals: false}` with a column attribute). Switch to a table to change the filter; one set with `rowTotalsExpression` still applies.
 * **Nothing to test without rows.** While no attribute is in the rows, there is no Totals column to filter, and the filter does nothing. It keeps its text for when there is.
 * **A mistake is explained.** An expression that cannot be read is shown under the text box, the box stays open, and nothing changes until it can be read. Emptying the text box and applying brings every row back.
 * **It is part of the state.** It is in the `rowTotalsExpression` property of the configuration given to `onRefresh`, and is saved and restored with `storageKey` and by [`pivotViewer()`](#pivotviewer).
-* **It works like the other filter boxes.** `Enter` or Space on the button opens it with the focus in the text box, `Enter` applies, and `Esc`, Cancel or a click outside close it and take back what was typed and not applied (a click outside leaves the focus where it was put, otherwise it goes back to the button). Clicking away from the text box does not apply it. While a filter is on, the button shows the same dot as a filtered attribute, and its tooltip gives the expression.
-* **Columns are not filtered.** Only the Totals column (the total of each row) can be tested. The Totals row is not.
+* **It works like the other filter boxes.** `Enter` or Space on the arrow opens it with the focus in the text box, `Enter` applies, and `Esc`, Cancel or a click outside close it and take back what was typed and not applied (a click outside leaves the focus where it was put, otherwise it goes back to the arrow). After applying from the keyboard the focus goes to the new arrow in the redrawn table. Clicking away from the text box does not apply it. While a filter is on, the arrow shows a dot as well as a colour, and its tooltip gives the expression. It is the same box as the column filters use, moved to the arrow that is used.
+* **Only the Totals column.** This arrow tests the total of each row. The Totals row is not tested. To filter the rows by the values of any other column, see [Filtering the rows by a column](#filtering-the-rows-by-a-column).
 
 ```javascript
 $("#output").pivotUI(data, {
     rows: ["Province"],
     rowTotalsExpression: ">= 10"      // only the provinces with at least 10
+});
+```
+
+### Filtering the rows by a column
+
+Each column of the table has an **arrow in its header**, as the column filter of a spreadsheet does ([demo](examples/expressions.html)). It opens the same box as the arrow in the Totals header, with one Expression box. Type a test, press `Enter` or Apply, and the rows whose cell in that column does not pass it are left out. The Totals filter is the same idea for the Totals column.
+
+* **The same words as the other expressions.** See [Filtering with an expression](#filtering-with-an-expression). The test is made on the value of the cell as the aggregator gives it (the number, not the text with its formatting), so it follows the aggregator.
+* **Whole rows.** A row is shown with all its cells, or not at all. Filters on several columns, the Totals filter and the filters of the attributes all have to pass.
+* **The headers always stay.** Only rows go. A column with no row left in it is still there, with its arrow, so a filter can always be changed or cleared. Its total is then what an empty column totals (0 for a count). The totals of the columns and the grand total are worked out again from the rows that are shown. This holds while a column filter is on: the Totals filter alone still drops a column that its rows leave empty.
+* **An empty cell is an empty value.** A cell with no records in it fails `> 0` and every other ordering test, passes `is empty`, and passes `!= 5` (see [Ordering](#ordering)).
+* **Only the lowest header.** With more than one column attribute, there is an arrow on each column (the last level of the headers), not on the groups above them.
+* **A column is named by its labels.** In the `columnExpressions` option, in the saved state and in the tooltip of the arrow, a column is its labels joined with ` / `: `Q1`, or `2020 / Q1` with two column attributes. A filter belongs to that label, not to an attribute, so it is dormant while no column has that label (for example after moving the attributes) and applies again when one does. It is kept in the state until it is cleared.
+* **Which renderers.** The arrows are in the table renderers (Table, Table Barchart and the heatmaps). A chart or an export has no headers to put them in, but shows the filtered rows, so switch to a table to change the filters. The arrows are not there when `showUI` is `false`, and the filters from `columnExpressions` still apply.
+* **Nothing to filter without rows.** While no attribute is in the rows, the filters do nothing, and keep their text for when there is.
+* **It works like the other filter boxes.** There is one box, and it moves to the arrow that is used. `Enter` or Space on an arrow opens it with the focus in the text box, `Enter` applies, and `Esc`, Cancel or a click outside close it and take back what was typed. A mistake is explained under the text box and nothing changes until it can be read. After applying from the keyboard the focus goes to the same column's arrow in the new table. A filtered column's arrow has a dot as well as a colour, and its tooltip gives the expression. The arrow has no text of its own, so copying the table does not copy it.
+* **It is part of the state.** It is in the `columnExpressions` property of the configuration given to `onRefresh`, and is saved and restored with `storageKey` and by [`pivotViewer()`](#pivotviewer).
+
+```javascript
+$("#output").pivotUI(data, {
+    rows: ["Province"],
+    cols: ["Gender"],
+    columnExpressions: {
+        Female: ">= 1"                // only the provinces with at least one woman
+    }
 });
 ```
 

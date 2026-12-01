@@ -41,6 +41,7 @@ $.pivotUtilities.locales.sq = {
     tipOrderChange: "Kliko për të ndryshuar renditjen",
     tipToggleControls: "Shfaq/fshih kontrollet",
     tipRowTotals: "Shfaq vetëm rreshtat që totali i tyre plotëson shprehjen",
+    tipColumnFilter: "Shfaq vetëm rreshtat që vlera e tyre në këtë kolonë plotëson shprehjen",
   },
 
   aggregators: {

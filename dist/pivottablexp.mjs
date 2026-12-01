@@ -609,7 +609,7 @@ function pivotTableRenderer(pivotData, inputOpts) {
 		colKeys.forEach((colKey, i) => {
 			const x = spanSize(colKeys, i, j);
 			if (x === -1) return;
-			const th = createCell("th", "pvtColLabel");
+			const th = createCell("th", j === colAttrs.length - 1 ? "pvtColLabel pvtColLeaf" : "pvtColLabel");
 			th.textContent = colKey[j];
 			th.setAttribute("colspan", String(x));
 			if (j === colAttrs.length - 1 && rowAttrs.length !== 0) th.setAttribute("rowspan", "2");
@@ -717,6 +717,7 @@ var locales = { en: {
 		tipOrderChange: "Click to change the order",
 		tipToggleControls: "Show/hide the controls",
 		tipRowTotals: "Show only the rows whose total passes the expression",
+		tipColumnFilter: "Show only the rows whose value in this column passes the expression",
 		totals: "Totals",
 		vs: "vs",
 		by: "by"
@@ -963,6 +964,7 @@ var stateKeys = [
 	"inclusions",
 	"expressions",
 	"rowTotalsExpression",
+	"columnExpressions",
 	"aggregatorName",
 	"rendererName"
 ];
@@ -1400,6 +1402,32 @@ function readRowTotals(opts) {
 		return null;
 	}
 }
+/** What a column is called in "columnExpressions": the labels of its headers, joined */
+var COLUMN_LABEL_SEPARATOR = " / ";
+var columnLabel = (key) => key.join(COLUMN_LABEL_SEPARATOR);
+/**
+* Reads the "columnExpressions" option. Text that is not an expression is reported to the console and
+* left out. A label that is not a column of the data is kept, as it may be one later (the person can
+* move the attributes), and is ignored until then.
+*/
+function readColumnExpressions(opts) {
+	const applied = /* @__PURE__ */ new Map();
+	const given = opts.columnExpressions;
+	if (given == null || typeof given !== "object") return applied;
+	for (const [label, text] of Object.entries(given)) {
+		if (typeof text !== "string" || text.trim() === "") continue;
+		try {
+			const test = parseExpression(text);
+			if (test) applied.set(label, {
+				text: text.trim(),
+				test
+			});
+		} catch (e) {
+			console.error(`Ignoring the filter expression of the column "${label}": ${e.message}`);
+		}
+	}
+	return applied;
+}
 var openBoxes = [];
 var listeningForDismissal = false;
 var isEscape = (e) => e.key === "Escape" || e.key === "Esc" || e.keyCode === 27;
@@ -1459,6 +1487,109 @@ function boxPosition(box, trigger, gap = 10) {
 		left: at.left - originLeft + gap,
 		top: at.top - originTop + gap
 	};
+}
+/** Moves a box that sticks out past the right edge of the window back in, so it can be read */
+function keepInWindow(box, gap = 10) {
+	var _box$offset$left, _box$offset, _box$outerWidth, _$$width;
+	const overflow = ((_box$offset$left = (_box$offset = box.offset()) === null || _box$offset === void 0 ? void 0 : _box$offset.left) !== null && _box$offset$left !== void 0 ? _box$offset$left : 0) + ((_box$outerWidth = box.outerWidth()) !== null && _box$outerWidth !== void 0 ? _box$outerWidth : 0) + gap - ((_$$width = $(window).width()) !== null && _$$width !== void 0 ? _$$width : 0);
+	if (overflow > 0) box.css("left", Math.max(0, (parseFloat(box.css("left")) || 0) - overflow));
+}
+/**
+* One filter box with a single Expression text box, shared by the arrows in a table's headers.
+* It is a filter box like the one of an attribute (same classes, same keys): Enter or Apply applies, Esc,
+* Cancel or a click elsewhere take back what was typed, and the focus goes back to the button. It is
+* built the first time it is needed, and moved to whichever button opens it. `host` is where it is
+* added (and added again if the table has been drawn since, which empties it).
+*/
+function createExpressionPopup(host, strings) {
+	let popup;
+	let input = $();
+	let error = $();
+	let current = null;
+	const entry = {
+		cancel: () => close(),
+		dismiss: () => close(false),
+		owns: (node) => {
+			var _popup$0$contains, _current$trigger$0$co;
+			return ((_popup$0$contains = popup === null || popup === void 0 ? void 0 : popup[0].contains(node)) !== null && _popup$0$contains !== void 0 ? _popup$0$contains : false) || ((_current$trigger$0$co = current === null || current === void 0 ? void 0 : current.trigger[0].contains(node)) !== null && _current$trigger$0$co !== void 0 ? _current$trigger$0$co : false);
+		},
+		isAttached: () => popup != null && $.contains(document.documentElement, popup[0])
+	};
+	const close = (restoreFocus = true) => {
+		const target = current;
+		current = null;
+		const at = openBoxes.indexOf(entry);
+		if (at !== -1) openBoxes.splice(at, 1);
+		if (!popup || !target) return;
+		const hadFocus = restoreFocus && popup[0].contains(document.activeElement);
+		input.val(target.applied).removeAttr("aria-invalid");
+		error.text("");
+		popup.hide();
+		target.trigger.attr("aria-expanded", "false");
+		if (hadFocus) target.trigger[0].focus();
+	};
+	const apply = () => {
+		if (!popup || !current) return;
+		const target = current;
+		const typed = String(input.val()).trim();
+		let test;
+		try {
+			test = parseExpression(typed);
+		} catch (e) {
+			error.text(e.message);
+			input.attr("aria-invalid", "true")[0].focus();
+			return;
+		}
+		const hadFocus = popup[0].contains(document.activeElement);
+		close();
+		if (typed !== target.applied) target.apply(typed, test, hadFocus);
+	};
+	const build = () => {
+		input = $("<input>", { type: "text" }).addClass("pvtExpression").attr({
+			placeholder: strings.expressionPlaceholder,
+			autocomplete: "off",
+			spellcheck: "false"
+		}).on("input", () => {
+			error.text("");
+			input.removeAttr("aria-invalid");
+		});
+		error = $("<div>").addClass("pvtExpressionError").attr("role", "alert");
+		return $("<div>").addClass("pvtFilterBox pvtColumnFilterBox").attr({
+			role: "dialog",
+			tabindex: "-1"
+		}).hide().append($("<h4>").append($("<span>").addClass("pvtColumnFilterTitle")), $("<div>").addClass("pvtExpressionBox").append($("<label>").append($("<span>").addClass("pvtExpressionLabel").text(strings.expression), input), error), $("<p>").append($("<button>", { type: "button" }).text(strings.apply).attr("title", strings.tipApply).on("click", apply), $("<button>", { type: "button" }).text(strings.cancel).attr("title", strings.tipCancel).on("click", () => close()))).on("keydown", (e) => {
+			if (!isEnter(e) || $(e.target).is("button")) return;
+			e.preventDefault();
+			apply();
+		});
+	};
+	return { 
+	/** Opens the box for the button, or closes it if it is open for that button already */
+toggle(target, fromKeyboard) {
+		var _popup;
+		const shown = popup != null && popup.css("display") !== "none" && $.contains(host[0], popup[0]);
+		if ((current === null || current === void 0 ? void 0 : current.trigger[0]) === target.trigger[0] && shown) {
+			close();
+			return;
+		}
+		close(false);
+		(_popup = popup) !== null && _popup !== void 0 || (popup = build());
+		if (!$.contains(host[0], popup[0])) popup.appendTo(host);
+		current = target;
+		popup.attr("aria-label", target.title).find(".pvtColumnFilterTitle").text(target.title);
+		input.val(target.applied).attr({
+			title: target.tip,
+			"aria-label": `${strings.expression}: ${target.title}`
+		});
+		error.text("");
+		input.removeAttr("aria-invalid");
+		popup.show().css(boxPosition(popup, target.trigger));
+		keepInWindow(popup);
+		target.trigger.attr("aria-expanded", "true");
+		if (openBoxes.indexOf(entry) === -1) openBoxes.push(entry);
+		listenForDismissal();
+		(fromKeyboard ? input : popup)[0].focus();
+	} };
 }
 /** Creates the draggable item of an attribute, and its (hidden) filter box */
 function createAttribute(attr, index, ctx) {
@@ -1651,7 +1782,8 @@ function pivotUI(el, input, inputOpts, overwrite = false, locale = "en") {
 		filter: () => true,
 		sorters: {},
 		expressions: {},
-		rowTotalsExpression: ""
+		rowTotalsExpression: "",
+		columnExpressions: {}
 	};
 	const localeStrings = $.extend(true, {}, locales.en.localeStrings, locales[locale].localeStrings);
 	const localeDefaults = {
@@ -1665,7 +1797,6 @@ function pivotUI(el, input, inputOpts, overwrite = false, locale = "en") {
 		opts = $.extend(true, {}, localeDefaults, $.extend({}, defaults, inputOpts, savedState));
 	} else opts = existingOpts;
 	try {
-		var _rowTotals$text;
 		const attrValues = dictionary();
 		const materializedInput = [];
 		let recordsProcessed = 0;
@@ -1686,6 +1817,10 @@ function pivotUI(el, input, inputOpts, overwrite = false, locale = "en") {
 		});
 		const expressions = readExpressions(opts, attrValues);
 		let rowTotals = readRowTotals(opts);
+		const columnFilters = readColumnExpressions(opts);
+		let shownColKeys = [];
+		let refocusColumn = null;
+		let refocusTotals = false;
 		const uiTable = $("<table>", { class: "pvtUi" }).attr("cellpadding", 5);
 		const rendererControl = $("<td>").addClass("pvtRendererControl pvtUiCell");
 		const renderer = $("<select>").addClass("pvtRenderer").appendTo(rendererControl).on("change", () => refresh());
@@ -1740,97 +1875,92 @@ function pivotUI(el, input, inputOpts, overwrite = false, locale = "en") {
 		};
 		const rowOrderArrow = orderArrow("pvtRowOrder", opts.rowOrder, "rows", "rowSymbol");
 		const colOrderArrow = orderArrow("pvtColOrder", opts.colOrder, "cols", "colSymbol");
-		const totalsTip = opts.localeStrings.tipRowTotals;
-		const totalsName = $("<span>").html(opts.localeStrings.totals).text();
-		const totalsButton = $("<button>", { type: "button" }).addClass("pvtRowTotalsButton").attr({
-			"aria-haspopup": "dialog",
-			"aria-expanded": "false",
-			title: totalsTip
-		}).append($("<span>").html(opts.localeStrings.totals), $("<span>").addClass("pvtRowTotalsCaret").attr("aria-hidden", "true").html(" &#x25BE;"));
-		const totalsInput = $("<input>", { type: "text" }).addClass("pvtExpression pvtRowTotalsExpression").attr({
-			placeholder: opts.localeStrings.expressionPlaceholder,
-			autocomplete: "off",
-			spellcheck: "false",
-			title: totalsTip,
-			"aria-label": totalsTip
-		}).val((_rowTotals$text = rowTotals === null || rowTotals === void 0 ? void 0 : rowTotals.text) !== null && _rowTotals$text !== void 0 ? _rowTotals$text : "");
-		const totalsError = $("<div>").addClass("pvtExpressionError").attr("role", "alert");
-		const totalsPopup = $("<div>").addClass("pvtFilterBox").attr({
-			role: "dialog",
-			"aria-label": totalsName,
-			tabindex: "-1"
-		}).hide().append($("<h4>").append($("<span>").addClass("pvtRowTotalsLabel").html(opts.localeStrings.totals)), $("<div>").addClass("pvtExpressionBox").append($("<label>").append($("<span>").addClass("pvtExpressionLabel").text(opts.localeStrings.expression), totalsInput), totalsError));
-		const showTotalsFilter = () => {
-			var _rowTotals$text2;
-			const text = (_rowTotals$text2 = rowTotals === null || rowTotals === void 0 ? void 0 : rowTotals.text) !== null && _rowTotals$text2 !== void 0 ? _rowTotals$text2 : "";
-			totalsButton.toggleClass("pvtFilteredAttribute", text !== "").attr("title", text === "" ? totalsTip : `${totalsTip}: ${text}`);
-		};
-		showTotalsFilter();
-		const totalsEntry = {
-			cancel: () => closeTotals(),
-			dismiss: () => closeTotals(false),
-			owns: (target) => totalsPopup[0].contains(target) || totalsButton[0].contains(target),
-			isAttached: () => $.contains(document.documentElement, totalsPopup[0])
-		};
-		const closeTotals = (restoreFocus = true) => {
-			var _rowTotals$text3;
-			const hadFocus = restoreFocus && totalsPopup[0].contains(document.activeElement);
-			totalsInput.val((_rowTotals$text3 = rowTotals === null || rowTotals === void 0 ? void 0 : rowTotals.text) !== null && _rowTotals$text3 !== void 0 ? _rowTotals$text3 : "").removeAttr("aria-invalid");
-			totalsError.text("");
-			totalsPopup.hide();
-			totalsButton.attr("aria-expanded", "false");
-			const at = openBoxes.indexOf(totalsEntry);
-			if (at !== -1) openBoxes.splice(at, 1);
-			if (hadFocus) totalsButton[0].focus();
-		};
-		const openTotals = (fromKeyboard) => {
-			totalsPopup.show().css(boxPosition(totalsPopup, totalsButton));
-			totalsButton.attr("aria-expanded", "true");
-			if (openBoxes.indexOf(totalsEntry) === -1) openBoxes.push(totalsEntry);
-			listenForDismissal();
-			(fromKeyboard ? totalsInput : totalsPopup)[0].focus();
-		};
-		const applyTotals = () => {
-			var _rowTotals$text4;
-			const typed = String(totalsInput.val()).trim();
-			let test;
-			try {
-				test = parseExpression(typed);
-			} catch (e) {
-				totalsError.text(e.message);
-				totalsInput.attr("aria-invalid", "true")[0].focus();
-				return;
-			}
-			const changed = typed !== ((_rowTotals$text4 = rowTotals === null || rowTotals === void 0 ? void 0 : rowTotals.text) !== null && _rowTotals$text4 !== void 0 ? _rowTotals$text4 : "");
-			rowTotals = test ? {
-				text: typed,
-				test
-			} : null;
-			showTotalsFilter();
-			closeTotals();
-			if (changed) refresh();
-		};
-		$("<p>").appendTo(totalsPopup).append($("<button>", { type: "button" }).text(opts.localeStrings.apply).attr("title", opts.localeStrings.tipApply).on("click", applyTotals), $("<button>", { type: "button" }).text(opts.localeStrings.cancel).attr("title", opts.localeStrings.tipCancel).on("click", () => closeTotals()));
-		totalsInput.on("input", () => {
-			totalsError.text("");
-			totalsInput.removeAttr("aria-invalid");
-		});
-		totalsPopup.on("keydown", (e) => {
-			if (!isEnter(e) || $(e.target).is("button")) return;
-			e.preventDefault();
-			applyTotals();
-		});
-		totalsButton.on("click", (e) => {
-			var _e$originalEvent;
-			if (totalsButton.attr("aria-expanded") === "true") closeTotals();
-			else openTotals(((_e$originalEvent = e.originalEvent) === null || _e$originalEvent === void 0 ? void 0 : _e$originalEvent.detail) === 0);
-		});
-		const totalsBox = $("<div>").addClass("pvtRowTotalsBox").append(totalsButton, totalsPopup);
-		$("<td>").addClass("pvtVals pvtUiCell").appendTo(tr1).append(aggregator).append(rowOrderArrow).append(colOrderArrow).append($("<br>")).append(totalsBox);
+		const valsCell = $("<td>").addClass("pvtVals pvtUiCell").appendTo(tr1).append(aggregator).append(rowOrderArrow).append(colOrderArrow).append($("<br>"));
 		$("<td>").addClass("pvtAxisContainer pvtHorizList pvtCols pvtUiCell").appendTo(tr1);
 		const tr2 = $("<tr>").appendTo(uiTable);
 		tr2.append($("<td>").addClass("pvtAxisContainer pvtRows pvtUiCell").attr("valign", "top"));
 		const pivotTable = $("<td>").attr("valign", "top").addClass("pvtRendererArea").appendTo(tr2);
+		const columnTip = opts.localeStrings.tipColumnFilter;
+		const totalsTip = opts.localeStrings.tipRowTotals;
+		const totalsName = $("<span>").html(opts.localeStrings.totals).text();
+		const filterPopup = createExpressionPopup(pivotTable, opts.localeStrings);
+		const fromKeyboard = (e) => {
+			var _e$originalEvent;
+			return ((_e$originalEvent = e.originalEvent) === null || _e$originalEvent === void 0 ? void 0 : _e$originalEvent.detail) === 0;
+		};
+		pivotTable.on("click", "th.pvtColLeaf > button.pvtColFilter", function(e) {
+			var _columnFilters$get$te, _columnFilters$get;
+			const trigger = $(this);
+			const key = shownColKeys[pivotTable.find("th.pvtColLeaf").index(trigger.closest("th"))];
+			if (!key) return;
+			const label = columnLabel(key);
+			filterPopup.toggle({
+				trigger,
+				title: label,
+				tip: columnTip,
+				applied: (_columnFilters$get$te = (_columnFilters$get = columnFilters.get(label)) === null || _columnFilters$get === void 0 ? void 0 : _columnFilters$get.text) !== null && _columnFilters$get$te !== void 0 ? _columnFilters$get$te : "",
+				apply: (typed, test, hadFocus) => {
+					if (test) columnFilters.set(label, {
+						text: typed,
+						test
+					});
+					else columnFilters.delete(label);
+					if (hadFocus) refocusColumn = label;
+					refresh();
+				}
+			}, fromKeyboard(e));
+		});
+		pivotTable.on("click", "button.pvtRowTotalsFilter", function(e) {
+			var _rowTotals$text;
+			filterPopup.toggle({
+				trigger: $(this),
+				title: totalsName,
+				tip: totalsTip,
+				applied: (_rowTotals$text = rowTotals === null || rowTotals === void 0 ? void 0 : rowTotals.text) !== null && _rowTotals$text !== void 0 ? _rowTotals$text : "",
+				apply: (typed, test, hadFocus) => {
+					rowTotals = test ? {
+						text: typed,
+						test
+					} : null;
+					if (hadFocus) refocusTotals = true;
+					refresh();
+				}
+			}, fromKeyboard(e));
+		});
+		const decorateColumns = () => {
+			const leaves = pivotTable.find("th.pvtColLeaf");
+			if (!opts.showUI || shownColKeys.length === 0 || leaves.length !== shownColKeys.length) return;
+			leaves.each((i, th) => {
+				var _columnFilters$get2;
+				const label = columnLabel(shownColKeys[i]);
+				const text = (_columnFilters$get2 = columnFilters.get(label)) === null || _columnFilters$get2 === void 0 ? void 0 : _columnFilters$get2.text;
+				const name = `${columnTip}: ${label}${text ? ` (${text})` : ""}`;
+				const button = document.createElement("button");
+				button.type = "button";
+				button.className = text ? "pvtColFilter pvtFilteredAttribute" : "pvtColFilter";
+				button.setAttribute("aria-haspopup", "dialog");
+				button.setAttribute("aria-expanded", "false");
+				button.setAttribute("aria-label", name);
+				button.title = name;
+				th.appendChild(button);
+				if (label === refocusColumn) button.focus();
+			});
+		};
+		const decorateTotals = () => {
+			const header = pivotTable.find("th.pvtRowTotalLabel");
+			if (!opts.showUI || header.length !== 1) return;
+			const text = rowTotals === null || rowTotals === void 0 ? void 0 : rowTotals.text;
+			const name = text ? `${totalsTip} (${text})` : totalsTip;
+			const button = document.createElement("button");
+			button.type = "button";
+			button.className = text ? "pvtColFilter pvtRowTotalsFilter pvtFilteredAttribute" : "pvtColFilter pvtRowTotalsFilter";
+			button.setAttribute("aria-haspopup", "dialog");
+			button.setAttribute("aria-expanded", "false");
+			button.setAttribute("aria-label", name);
+			button.title = name;
+			header[0].appendChild(button);
+			if (refocusTotals) button.focus();
+		};
 		if (unusedVertical) {
 			uiTable.find("tr:nth-child(1)").prepend(rendererControl);
 			uiTable.find("tr:nth-child(2)").prepend(unused);
@@ -1843,7 +1973,7 @@ function pivotUI(el, input, inputOpts, overwrite = false, locale = "en") {
 		if (!opts.showUI) el.find(".pvtUiCell").hide();
 		let initialRender = true;
 		const refreshDelayed = () => {
-			var _opts$aggregators$agg, _rowTotals$text5, _opts$onRefresh;
+			var _opts$aggregators$agg, _rowTotals$text2, _opts$onRefresh;
 			const subopts = {
 				derivedAttributes: {},
 				localeStrings: opts.localeStrings,
@@ -1872,7 +2002,7 @@ function pivotUI(el, input, inputOpts, overwrite = false, locale = "en") {
 			if (numInputsToProcess !== 0) for (let x = 0; x < numInputsToProcess; x++) {
 				const newDropdown = $("<select>").addClass("pvtAttrDropdown").append($("<option>")).on("change", () => refresh());
 				for (const attr of shownInAggregators) newDropdown.append($("<option>").val(attr).text(attr));
-				totalsBox.before(newDropdown);
+				valsCell.append(newDropdown);
 			}
 			if (initialRender) {
 				vals = opts.vals;
@@ -1884,7 +2014,12 @@ function pivotUI(el, input, inputOpts, overwrite = false, locale = "en") {
 			subopts.aggregatorName = aggregatorName;
 			subopts.vals = vals;
 			subopts.aggregator = opts.aggregators[aggregatorName](vals);
-			subopts.renderer = opts.renderers[renderer.val()];
+			const draw = opts.renderers[renderer.val()];
+			shownColKeys = [];
+			subopts.renderer = (pivotData, rendererOptions) => {
+				if (opts.showUI && pivotData.colAttrs.length > 0) shownColKeys = [...pivotData.getColKeys()];
+				return draw(pivotData, rendererOptions);
+			};
 			subopts.rowOrder = rowOrderArrow.data("order");
 			subopts.colOrder = colOrderArrow.data("order");
 			const exclusions = {};
@@ -1910,19 +2045,44 @@ function pivotUI(el, input, inputOpts, overwrite = false, locale = "en") {
 				for (const [attr, test] of expressionTests) if (!test(record[attr])) return false;
 				return true;
 			};
-			if (rowTotals && subopts.rows.length > 0) {
-				const { test } = rowTotals;
+			if ((rowTotals || columnFilters.size > 0) && subopts.rows.length > 0) {
+				const totalsTest = rowTotals === null || rowTotals === void 0 ? void 0 : rowTotals.test;
 				const baseFilter = subopts.filter;
 				const probe = new opts.dataClass(materializedInput, subopts);
+				const colKeys = subopts.cols.length > 0 ? probe.getColKeys() : [];
+				const columnTests = [];
+				for (const colKey of colKeys) {
+					const applied = columnFilters.get(columnLabel(colKey));
+					if (applied) columnTests.push([colKey, applied.test]);
+				}
 				const hidden = /* @__PURE__ */ new Set();
-				for (const rowKey of probe.getRowKeys()) if (!test(probe.getAggregator(rowKey, []).value())) hidden.add(flatten(rowKey));
+				for (const rowKey of probe.getRowKeys()) if (totalsTest && !totalsTest(probe.getAggregator(rowKey, []).value()) || columnTests.some(([colKey, test]) => !test(probe.getAggregator(rowKey, colKey).value()))) hidden.add(flatten(rowKey));
 				const rowAttrs = subopts.rows;
 				subopts.filter = (record) => baseFilter(record) && !hidden.has(flatten(rowAttrs.map((a) => {
 					var _record$a;
 					return (_record$a = record[a]) !== null && _record$a !== void 0 ? _record$a : "null";
 				})));
+				if (columnTests.length > 0) {
+					const allColumns = colKeys;
+					const dataClass = opts.dataClass;
+					subopts.dataClass = class extends dataClass {
+						constructor(input, options) {
+							super(input, options);
+							for (const colKey of allColumns) {
+								const flatKey = flatten(colKey);
+								if (this.colTotals[flatKey]) continue;
+								this.colKeys.push(colKey);
+								this.colTotals[flatKey] = this.aggregator(this, [], colKey);
+							}
+						}
+					};
+				}
 			}
 			pivotTable.pivot(materializedInput, subopts);
+			decorateColumns();
+			decorateTotals();
+			refocusColumn = null;
+			refocusTotals = false;
 			const pivotUIOptions = $.extend({}, opts, {
 				cols: subopts.cols,
 				rows: subopts.rows,
@@ -1932,7 +2092,8 @@ function pivotUI(el, input, inputOpts, overwrite = false, locale = "en") {
 				exclusions,
 				inclusions,
 				expressions: Object.fromEntries([...expressions].map(([attr, { text }]) => [attr, text])),
-				rowTotalsExpression: (_rowTotals$text5 = rowTotals === null || rowTotals === void 0 ? void 0 : rowTotals.text) !== null && _rowTotals$text5 !== void 0 ? _rowTotals$text5 : "",
+				rowTotalsExpression: (_rowTotals$text2 = rowTotals === null || rowTotals === void 0 ? void 0 : rowTotals.text) !== null && _rowTotals$text2 !== void 0 ? _rowTotals$text2 : "",
+				columnExpressions: Object.fromEntries([...columnFilters].map(([label, { text }]) => [label, text])),
 				inclusionsInfo: inclusions,
 				aggregatorName,
 				rendererName: renderer.val()

@@ -129,7 +129,7 @@ describe("translated tooltips", () => {
 
   it("exist in every translation, and are not left in English", () => {
     const tips = Object.keys(enLocaleStrings).filter((k) => k.startsWith("tip"));
-    expect(tips).toHaveLength(12);
+    expect(tips).toHaveLength(13);
     const locales = $.pivotUtilities.locales;
     const translated = Object.keys(locales).filter((k) => k !== "en");
     expect(translated.sort()).toEqual(

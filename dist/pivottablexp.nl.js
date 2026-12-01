@@ -67,7 +67,8 @@
 			tipOrderByTotalDown: "gesorteerd op totaal, hoog naar laag",
 			tipOrderChange: "Klik om de volgorde te wijzigen",
 			tipToggleControls: "Besturing tonen/verbergen",
-			tipRowTotals: "Alleen rijen tonen waarvan het totaal aan de expressie voldoet"
+			tipRowTotals: "Alleen rijen tonen waarvan het totaal aan de expressie voldoet",
+			tipColumnFilter: "Alleen rijen tonen waarvan de waarde in deze kolom aan de expressie voldoet"
 		},
 		aggregators: {
 			Aantal: tpl.count(frFmtInt),
