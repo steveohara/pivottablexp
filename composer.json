@@ -20,7 +20,9 @@
   "license": "MIT",
   "authors": [
       {
-          "name": "Steve O'Hara"
+          "name": "Steve O'Hara",
+          "email": "sohara@pivotal-solutions.co.uk",
+          "role": "Author of the PivotTableXP"
       },
       {
           "name": "Nicolas Kruchten",

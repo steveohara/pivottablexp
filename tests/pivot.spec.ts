@@ -38,6 +38,20 @@ describe("$.pivotUI()", function () {
       expect(table.find("span.pvtAttr").length).toBe(6);
     });
 
+    it("gives every part of the interface a class, so a stylesheet can place it", () => {
+      // pivottablexp.modern.css lays the cells out as a grid, one named area per class
+      const parts = [
+        "pvtRendererControl",
+        "pvtUnused",
+        "pvtVals",
+        "pvtCols",
+        "pvtRows",
+        "pvtRendererArea",
+      ];
+      for (const part of parts) expect(table.find(`td.${part}`).length, part).toBe(1);
+      expect(table.find("td.pvtRendererControl select.pvtRenderer").length).toBe(1);
+    });
+
     it("reflects its inputs", () => {
       expect(table.find("td.pvtUnused span.pvtAttr").length).toBe(6);
       expect(table.find("select.pvtRenderer").val()).toBe("Table");

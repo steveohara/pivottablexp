@@ -58,7 +58,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "npm run typecheck && npm run lint && npm run test",
-    "serve": "vite --open /examples/index.html"
+    "serve": "vite --open /examples/index.html",
+    "build_serve": "node scripts/build.mjs && tsc -p tsconfig.build.json && vite --open /examples/index.html"
   },
   "peerDependencies": {
     "jquery": ">=1.9.0"

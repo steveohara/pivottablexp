@@ -5,8 +5,8 @@ import "../src/locales/fr";
 import type { PivotUIOptions } from "../src/types";
 
 /*
- * The filter on the Totals column: an expression typed in the box beside the aggregator that leaves
- * out the rows whose total does not pass it.
+ * The filter on the Totals column: a button beside the aggregator opens a small box. An expression typed
+ * in it leaves out the rows whose total does not pass it.
  *
  * The data, worked out by hand. Count per region: N 6, S 3, E 2, W 1 (12 in all).
  * Sum of "sales" per region: N 60, S 90, E 5, W 100 (255 in all).
@@ -39,8 +39,16 @@ function render(opts: PivotUIOptions = {}, locale?: string) {
   });
 }
 
+const button = () => container.find("button.pvtRowTotalsButton");
+const popup = () => container.find(".pvtRowTotalsBox .pvtFilterBox");
 const box = () => container.find("input.pvtRowTotalsExpression");
-const error = () => container.find(".pvtRowTotalsError");
+const error = () => popup().find(".pvtExpressionError");
+const isOpen = () => popup().css("display") !== "none";
+const press = (key: string, target: Element | Document = box()[0]) => {
+  const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+  target.dispatchEvent(event);
+  return event;
+};
 const rows = () =>
   container
     .find("th.pvtRowLabel")
@@ -61,17 +69,13 @@ const rowTotal = (region: string) =>
     .find("td.pvtTotal.rowTotal")
     .text();
 
-/** Types into the box, and waits for the refresh that follows */
-async function apply(text: string, refreshes: PivotUIOptions[], how: "enter" | "blur" = "enter") {
+/** Opens the box, types into it, applies, and waits for the refresh that follows */
+async function apply(text: string, refreshes: PivotUIOptions[], how: "enter" | "button" = "enter") {
   const before = refreshes.length;
+  button().trigger("click");
   box().val(text).trigger("input");
-  if (how === "enter") {
-    box()[0].dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
-    );
-  } else {
-    box().trigger("change");
-  }
+  if (how === "enter") press("Enter");
+  else popup().find("button").first().trigger("click");
   await vi.waitFor(() => expect(refreshes.length).toBeGreaterThan(before));
 }
 
@@ -81,13 +85,23 @@ afterEach(async () => {
   container.remove();
 });
 
-describe("the Totals column filter: the box", () => {
-  it("is beside the aggregator, labelled like the table's own Totals header, and starts empty", async () => {
+describe("the Totals column filter: the button and the box", () => {
+  it("is beside the aggregator, labelled like the table's own Totals header, and starts closed and empty", async () => {
     await render();
     expect(box()).toHaveLength(1);
     expect(box().val()).toBe("");
     expect(container.find(".pvtRowTotalsLabel").text()).toBe("Totals");
+    expect(button().text().trim()).toBe("Totals \u25BE");
+    expect(button().closest("td").hasClass("pvtVals")).toBe(true);
     expect(box().closest("td").hasClass("pvtVals")).toBe(true);
+    expect(button().attr("type")).toBe("button");
+    expect(button().attr("aria-haspopup")).toBe("dialog");
+    expect(button().attr("aria-expanded")).toBe("false");
+    expect(button().attr("title")).toBe("Show only the rows whose total passes the expression");
+    expect(popup().attr("role")).toBe("dialog");
+    expect(popup().attr("aria-label")).toBe("Totals");
+    expect(isOpen()).toBe(false);
+    expect(button().hasClass("pvtFilteredAttribute")).toBe(false);
     expect(box().attr("title")).toBe("Show only the rows whose total passes the expression");
     expect(box().attr("aria-label")).toBe(box().attr("title"));
     expect(box().attr("placeholder")).toBe("e.g. >= 30 and < 50");
@@ -98,6 +112,8 @@ describe("the Totals column filter: the box", () => {
   it("is translated, with the same label as the Totals header of that language", async () => {
     await render({}, "fr");
     expect(container.find(".pvtRowTotalsLabel").text()).toBe("Totaux");
+    expect(button().text()).toContain("Totaux");
+    expect(popup().attr("aria-label")).toBe("Totaux");
     expect(container.find("th.pvtTotalLabel").first().text()).toBe("Totaux");
     expect(box().attr("title")).toBe(
       "Afficher uniquement les lignes dont le total respecte l'expression",
@@ -227,26 +243,38 @@ describe("the Totals column filter: what it does", () => {
 });
 
 describe("the Totals column filter: typing", () => {
-  it("applies when Enter is pressed or the box loses the focus, and only when the text changed", async () => {
+  it("applies with Enter or the Apply button, and only when the text changed", async () => {
     const refreshes = await render();
-    await apply(">= 3", refreshes, "blur");
+    await apply(">= 3", refreshes, "button");
     expect(rows()).toEqual(["N", "S"]);
+    expect(isOpen()).toBe(false);
     const count = refreshes.length;
-    box()[0].dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
-    );
-    box().trigger("change");
+    button().trigger("click");
+    press("Enter"); // the same text again does nothing, and the box closes
+    expect(isOpen()).toBe(false);
     await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(refreshes).toHaveLength(count); // the same text again does nothing
+    expect(refreshes).toHaveLength(count);
   });
 
-  it("says what is wrong, and changes nothing until it can be read", async () => {
+  it("closes when it applies, and shows the applied text when it is opened again", async () => {
+    const refreshes = await render();
+    await apply("  >= 3 ", refreshes);
+    expect(isOpen()).toBe(false);
+    expect(button().attr("aria-expanded")).toBe("false");
+    button().trigger("click");
+    expect(box().val()).toBe(">= 3");
+  });
+
+  it("says what is wrong, stays open, and changes nothing until it can be read", async () => {
     const refreshes = await render({ rowTotalsExpression: ">= 6" });
     const count = refreshes.length;
+    button().trigger("click");
     box().val("> ").trigger("input");
-    box().trigger("change");
+    press("Enter");
     expect(error().text()).toBe('Expected a value after ">" but found nothing at the end');
     expect(box().attr("aria-invalid")).toBe("true");
+    expect(isOpen()).toBe(true);
+    expect(document.activeElement).toBe(box()[0]);
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(refreshes).toHaveLength(count);
     expect(rows()).toEqual(["N"]); // the last good expression still applies
@@ -256,24 +284,127 @@ describe("the Totals column filter: typing", () => {
     expect(box().attr("aria-invalid")).toBeUndefined();
   });
 
-  it("takes back what was typed with Esc, and leaves the applied expression alone", async () => {
+  it("does not apply when the text box loses the focus", async () => {
+    const refreshes = await render();
+    button().trigger("click");
+    box().val(">= 3").trigger("input").trigger("change").trigger("blur");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(refreshes).toHaveLength(1);
+    expect(rows()).toEqual(["E", "N", "S", "W"]);
+  });
+});
+
+describe("the Totals column filter: the popup", () => {
+  it("opens with a click, and the box takes the focus so Esc works without a keyboard", async () => {
+    await render();
+    button().trigger("click");
+    expect(isOpen()).toBe(true);
+    expect(button().attr("aria-expanded")).toBe("true");
+    expect(document.activeElement).toBe(popup()[0]);
+  });
+
+  it("opens from the keyboard (a click with no pointer), and puts the focus in the text box", async () => {
+    await render();
+    button()[0].click();
+    expect(isOpen()).toBe(true);
+    expect(document.activeElement).toBe(box()[0]);
+  });
+
+  it("closes when the button is used again", async () => {
+    await render();
+    button().trigger("click");
+    button().trigger("click");
+    expect(isOpen()).toBe(false);
+    expect(button().attr("aria-expanded")).toBe("false");
+  });
+
+  it("closes with Esc, takes back what was typed, and gives the focus back to the button", async () => {
     const refreshes = await render({ rowTotalsExpression: ">= 6" });
+    button()[0].click();
     box().val("nonsense (").trigger("input");
-    box().trigger("change");
+    press("Enter"); // an error is showing now
     expect(error().text()).not.toBe("");
-    const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
-    box()[0].dispatchEvent(escape);
+    const escape = press("Escape");
     expect(escape.defaultPrevented).toBe(true);
+    expect(isOpen()).toBe(false);
     expect(box().val()).toBe(">= 6");
     expect(error().text()).toBe("");
+    expect(box().attr("aria-invalid")).toBeUndefined();
+    expect(document.activeElement).toBe(button()[0]);
     expect(refreshes).toHaveLength(1);
   });
 
-  it("leaves Esc alone when nothing was typed", async () => {
+  it("leaves Esc alone when the box is closed", async () => {
     await render({ rowTotalsExpression: ">= 6" });
-    const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
-    box()[0].dispatchEvent(escape);
+    const escape = press("Escape", document.body);
     expect(escape.defaultPrevented).toBe(false);
+  });
+
+  it("closes with Cancel, taking back what was typed", async () => {
+    const refreshes = await render();
+    button().trigger("click");
+    box().val(">= 3").trigger("input");
+    popup().find("button").last().trigger("click");
+    expect(isOpen()).toBe(false);
+    button().trigger("click");
+    expect(box().val()).toBe("");
+    expect(refreshes).toHaveLength(1);
+    expect(rows()).toEqual(["E", "N", "S", "W"]);
+  });
+
+  it("closes with a press outside it, taking back what was typed and leaving the focus there", async () => {
+    const refreshes = await render();
+    const elsewhere = $("<input>").appendTo(document.body);
+    try {
+      button().trigger("click");
+      box().val(">= 3").trigger("input");
+      elsewhere[0].focus();
+      elsewhere[0].dispatchEvent(
+        new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }),
+      );
+      expect(isOpen()).toBe(false);
+      expect(document.activeElement).toBe(elsewhere[0]);
+      expect(box().val()).toBe("");
+      expect(refreshes).toHaveLength(1);
+    } finally {
+      elsewhere.remove();
+    }
+  });
+
+  it("stays open for a press inside it or on its button", async () => {
+    await render();
+    button().trigger("click");
+    for (const target of [box()[0], popup()[0], button()[0]]) {
+      target.dispatchEvent(
+        new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }),
+      );
+      expect(isOpen()).toBe(true);
+    }
+  });
+
+  it("marks the button while a filter is on, and says which in its tooltip", async () => {
+    const refreshes = await render({ rowTotalsExpression: ">= 6" });
+    expect(button().hasClass("pvtFilteredAttribute")).toBe(true);
+    expect(button().attr("title")).toBe(
+      "Show only the rows whose total passes the expression: >= 6",
+    );
+    await apply("", refreshes);
+    expect(button().hasClass("pvtFilteredAttribute")).toBe(false);
+    expect(button().attr("title")).toBe("Show only the rows whose total passes the expression");
+    await apply("> 2", refreshes);
+    expect(button().hasClass("pvtFilteredAttribute")).toBe(true);
+  });
+
+  it("is a filter box like the others, so the page can place and style it the same way", async () => {
+    await render();
+    expect(popup().hasClass("pvtFilterBox")).toBe(true);
+    expect(
+      popup()
+        .find("button")
+        .map((_, b) => $(b).text())
+        .get(),
+    ).toEqual(["Apply", "Cancel"]);
+    expect(popup().find("h4").text()).toBe("Totals");
   });
 });
 

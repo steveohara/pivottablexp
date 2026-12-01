@@ -161,6 +161,7 @@ What it does:
 * The filter box fades in, with a search box, tidy check lists and an accent Apply button.
 * The heatmap is calmer, the table barchart uses the accent colour, and the optional C3 and treemap output follows the theme.
 * It follows the system's light or dark theme, and honours reduced motion.
+* It is compact. The interface is still a `<table>` in the markup, so existing selectors such as `td.pvtVals` keep working, but this file lays it out as a CSS grid with a named area for each part (`.pvtRendererControl`, `.pvtUnused`, `.pvtVals`, `.pvtCols`, `.pvtRows` and `.pvtRendererArea`). Each area can be sized or moved on its own from your own stylesheet. The areas change when `unusedAttrsVertical` puts the unused attributes in a column, and the table alone is left when the controls are hidden.
 
 It never styles anything that is not a PivotTable element. The only rules outside `.pvt*` classes are design tokens on `:root`, and a test (`tests/modern-css.spec.ts`) fails if that ever changes.
 
@@ -273,7 +274,7 @@ The buttons and icons of the interface have tooltips (the `title` attribute), an
 | Apply | `tipApply` | `Apply the filter and close` |
 | Cancel | `tipCancel` | `Discard the changes and close` |
 | The sort arrow of the rows or the columns | `tipRows` or `tipColumns`, then one of `tipOrderByName`, `tipOrderByTotalUp` and `tipOrderByTotalDown`, then `tipOrderChange` | `Rows: sorted by name, A to Z` and, on a second line, `Click to change the order`. It follows the order as it changes. |
-| The Totals box beside the aggregator | `tipRowTotals` (its label is `totals`, as in the table) | `Show only the rows whose total passes the expression` |
+| The Totals button beside the aggregator, and the text box inside its box | `tipRowTotals` (its label is `totals`, as in the table). While a filter is on, the button's tooltip ends with the expression. | `Show only the rows whose total passes the expression` |
 | The arrow that shows or hides the controls ([`pivotViewer()`](#pivotviewer)) | `tipToggleControls` | `Show/hide the controls` |
 
 The arrow beside an attribute and the sort arrows have the same text as their accessible name (`aria-label`), since a symbol alone says nothing to a screen reader. The tooltips of the translations in `src/locales/` were written for this change and have not been checked by native speakers, so corrections are welcome.
@@ -387,15 +388,16 @@ $("#output").pivotUI(data, {
 
 ### Filtering the rows by their total
 
-Beside the aggregator there is a **Totals** box. Type an expression in it, press `Enter` (or click away), and the rows whose value in the **Totals column** does not pass it are left out. This is the value the table shows at the end of each row, so it follows the aggregator: with Count it is the number of records, with Sum it is the sum, and so on. It is compared as the number itself, not the text with its formatting.
+Beside the aggregator there is a **Totals** button. It opens a small box, a filter box like the one beside an attribute. Type an expression in it, press `Enter` or Apply, and the rows whose value in the **Totals column** does not pass it are left out. This is the value the table shows at the end of each row, so it follows the aggregator: with Count it is the number of records, with Sum it is the sum, and so on. It is compared as the number itself, not the text with its formatting.
 
 * **The same words as the other expressions** (`>= 100`, `between 10 and 50`, `in (3, 6)`, `not (< 5)`, and so on). See [Filtering with an expression](#filtering-with-an-expression) for all of them.
 * **Whole rows.** A row is shown with all its cells, or not at all. With more than one row attribute, the total of each full row is tested (each line of the table).
 * **The totals are worked out again.** The totals of the columns and the grand total count only the rows that are shown, so they add up to what you can see. The other filters (ticked values and the expressions of the attributes) apply first, so the totals tested are the ones after them.
 * **Any renderer.** It filters what is drawn, so the table, the heatmaps, the charts and the exports all show the same rows.
-* **Nothing to test without rows.** While no attribute is in the rows, there is no Totals column to filter, and the box does nothing. It keeps its text for when there is.
-* **A mistake is explained.** An expression that cannot be read is shown under the box and nothing changes until it can be read. `Esc` takes back what was typed and not applied. Emptying the box brings every row back.
+* **Nothing to test without rows.** While no attribute is in the rows, there is no Totals column to filter, and the filter does nothing. It keeps its text for when there is.
+* **A mistake is explained.** An expression that cannot be read is shown under the text box, the box stays open, and nothing changes until it can be read. Emptying the text box and applying brings every row back.
 * **It is part of the state.** It is in the `rowTotalsExpression` property of the configuration given to `onRefresh`, and is saved and restored with `storageKey` and by [`pivotViewer()`](#pivotviewer).
+* **It works like the other filter boxes.** `Enter` or Space on the button opens it with the focus in the text box, `Enter` applies, and `Esc`, Cancel or a click outside close it and take back what was typed and not applied (a click outside leaves the focus where it was put, otherwise it goes back to the button). Clicking away from the text box does not apply it. While a filter is on, the button shows the same dot as a filtered attribute, and its tooltip gives the expression.
 * **Columns are not filtered.** Only the Totals column (the total of each row) can be tested. The Totals row is not.
 
 ```javascript

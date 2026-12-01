@@ -84,18 +84,73 @@
 
   /* ---------- The interface ---------- */
 
+  /* The interface is a <table> in the markup (pages and the original stylesheet rely on that), but here
+     it is laid out as a grid: the table, its row group and its rows take no part, and each cell is
+     placed in a named area. Every area can then be sized, squeezed or moved on its own. */
   .pvtUi {
-    --_gap: 10px;
-    border-collapse: separate;
-    border-spacing: var(--_gap);
+    --_gap: 6px;
+    display: grid;
+    width: fit-content; /* as wide as its content, like the table it replaces */
+    gap: var(--_gap);
+    padding: var(--_gap); /* the outer edge, where the table had its border-spacing */
+    grid-template-columns: auto auto;
+    grid-template-areas:
+      "renderer unused"
+      "vals cols"
+      "rows table";
     color: var(--pvt-text);
     font-family: var(--pvt-font);
     font-size: var(--pvt-font-size);
     line-height: 1.45;
 
+    > tbody,
+    > tbody > tr,
+    > tr {
+      display: contents;
+    }
+
     > tbody > tr > td,
     > tr > td {
       padding: 0;
+    }
+
+    /* the unused attributes as a column on the left (unusedAttrsVertical) */
+    &:has(> tbody > tr > .pvtUnused.pvtVertList) {
+      grid-template-columns: auto auto auto;
+      grid-template-areas:
+        "renderer vals cols"
+        "unused rows table";
+    }
+
+    /* the controls are hidden (showUI: false, or the viewer's arrow): only the table is left */
+    &:not(:has(.pvtUiCell:not([style*="display: none"]))) {
+      grid-template-columns: auto;
+      grid-template-areas: "table";
+    }
+
+    .pvtRendererControl {
+      grid-area: renderer;
+      align-self: start; /* a table cell centred it in a row as tall as the attributes beside it */
+    }
+
+    .pvtUnused {
+      grid-area: unused;
+    }
+
+    .pvtVals {
+      grid-area: vals;
+    }
+
+    .pvtCols {
+      grid-area: cols;
+    }
+
+    .pvtRows {
+      grid-area: rows;
+    }
+
+    .pvtRendererArea {
+      grid-area: table;
     }
 
     /* a drop zone lights up while an attribute is dragged over it, and all of them show while dragging */
@@ -113,7 +168,7 @@
       background-color: var(--pvt-surface);
       border: 1px solid var(--pvt-border-strong);
       border-radius: var(--pvt-radius-sm);
-      padding: 6px 10px;
+      padding: 4px 8px;
       max-width: 100%;
       transition:
         border-color var(--pvt-duration) var(--pvt-ease),
@@ -136,7 +191,7 @@
       background: var(--pvt-surface);
       border: 1px solid var(--pvt-border-strong);
       border-radius: var(--pvt-radius-sm);
-      padding: 6px 14px;
+      padding: 4px 12px;
       cursor: pointer;
       transition:
         background-color var(--pvt-duration) var(--pvt-ease),
@@ -165,12 +220,30 @@
     background: var(--pvt-surface-2);
     border: 1px solid var(--pvt-border);
     border-radius: var(--pvt-radius);
-    padding: 8px 10px;
+    padding: 4px 6px;
     min-width: 32px;
-    min-height: 48px;
+    min-height: 36px;
     transition:
       background-color var(--pvt-duration) var(--pvt-ease),
       border-color var(--pvt-duration) var(--pvt-ease);
+  }
+
+  /* the aggregator area: one row of controls that wraps when there is not room (the original stacks them
+     and centres them, which leaves a gap either side of the value menus) */
+  .pvtUi .pvtVals {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
+    text-align: left;
+
+    select {
+      margin: 0;
+    }
+
+    br {
+      display: none; /* the line break that stacked them */
+    }
   }
 
   .pvtUi .pvtAxisContainer:has(.pvtPlaceholder) {
@@ -179,7 +252,7 @@
   }
 
   .pvtUi .pvtAxisContainer li {
-    padding: 4px 3px;
+    padding: 2px 2px;
     cursor: grab;
   }
 
@@ -192,7 +265,7 @@
     color: var(--pvt-text);
     border: 1px solid var(--pvt-border-strong);
     border-radius: 999px;
-    padding: 3px 4px 3px 12px;
+    padding: 2px 3px 2px 10px;
     box-shadow: var(--pvt-shadow-sm);
     transition:
       border-color var(--pvt-duration) var(--pvt-ease),
@@ -220,8 +293,8 @@
     display: inline-block;
     vertical-align: middle;
     box-sizing: border-box;
-    width: 80px;
-    height: 32px;
+    width: 72px;
+    height: 26px;
     padding: 0;
     border: 2px dashed var(--pvt-accent);
     border-radius: 999px;
@@ -266,9 +339,9 @@
   .pvtUi .pvtColOrder {
     display: inline-grid;
     place-items: center;
-    width: 28px;
-    height: 28px;
-    margin: 0 0 0 4px;
+    width: 24px;
+    height: 24px;
+    margin: 0 0 0 2px;
     vertical-align: middle;
     border-radius: var(--pvt-radius-sm);
     color: var(--pvt-accent);
@@ -285,49 +358,40 @@
 
   /* ---------- The filter on the Totals column ---------- */
 
-  .pvtUi .pvtVals .pvtRowTotalsBox {
-    margin: 8px 0 0;
-    text-align: left;
+  /* a button beside the aggregator opens a filter box (see below) with the expression in it */
+  .pvtUi .pvtRowTotalsBox {
+    flex: none;
+    margin: 0;
+  }
 
-    label {
-      display: flex;
-      align-items: center;
-      gap: 8px;
+  .pvtUi .pvtRowTotalsButton {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-weight: 500;
+
+    &[aria-expanded="true"] {
+      border-color: var(--pvt-accent);
     }
 
-    .pvtRowTotalsLabel {
-      flex: none;
-      margin: 0;
+    .pvtRowTotalsCaret {
       color: var(--pvt-muted);
-      font-size: 0.8em;
-      font-weight: 600;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
+      font-size: 0.85em;
     }
 
-    input.pvtRowTotalsExpression {
-      flex: 1;
-      min-width: 0;
-      box-sizing: border-box;
+    /* a filter is on: the same mark as a filtered attribute, and the expression is in the tooltip */
+    &.pvtFilteredAttribute {
+      background: var(--pvt-accent-soft);
+      border-color: var(--pvt-accent);
+      font-style: normal;
 
-      &[aria-invalid="true"] {
-        border-color: var(--pvt-danger);
-      }
-    }
-
-    /* the reason is written out, so the red is not the only sign */
-    .pvtRowTotalsError {
-      /* wraps inside the width the aggregator gives the cell, and never makes the panel wider */
-      width: 0;
-      min-width: calc(100% - 4px);
-      white-space: normal; /* the cell it is in does not wrap */
-      margin: 6px 2px 0;
-      color: var(--pvt-danger);
-      font-size: 0.93em;
-      line-height: 1.35;
-
-      &:empty {
-        display: none;
+      &::before {
+        content: "";
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--pvt-accent);
+        flex: none;
       }
     }
   }
@@ -336,6 +400,7 @@
 
   .pvtUi .pvtFilterBox {
     width: 300px;
+    white-space: normal; /* the Totals box is inside the aggregator area, which does not wrap */
     padding: 6px 8px 12px;
     background: var(--pvt-surface);
     color: var(--pvt-text);
@@ -696,12 +761,12 @@
 
   @media (max-width: 640px) {
     .pvtUi {
-      --_gap: 6px;
+      --_gap: 4px;
       font-size: 13px;
 
       .pvtAxisContainer,
       .pvtVals {
-        padding: 6px 8px;
+        padding: 4px 6px;
       }
 
       .pvtFilterBox {

@@ -548,7 +548,7 @@ function pivotUI(
     const uiTable = $("<table>", { class: "pvtUi" }).attr("cellpadding", 5);
 
     // renderer control
-    const rendererControl = $("<td>").addClass("pvtUiCell");
+    const rendererControl = $("<td>").addClass("pvtRendererControl pvtUiCell");
     const renderer = $("<select>")
       .addClass("pvtRenderer")
       .appendTo(rendererControl)
@@ -639,11 +639,20 @@ function pivotUI(
     const rowOrderArrow = orderArrow("pvtRowOrder", opts.rowOrder, "rows", "rowSymbol");
     const colOrderArrow = orderArrow("pvtColOrder", opts.colOrder, "cols", "colSymbol");
 
-    // the box that filters the rows by the value of the Totals column. It is a plain text box (not a
-    // popup), always in view, and it applies with Enter or when the focus leaves it.
+    // The filter on the Totals column. A button beside the aggregator opens a small box with an
+    // expression, and the box works like the filter box of an attribute: Enter or Apply applies, Esc,
+    // Cancel or a click elsewhere take back what was typed, and the focus goes back to the button.
     const totalsTip = opts.localeStrings.tipRowTotals;
+    const totalsName = $("<span>").html(opts.localeStrings.totals).text(); // the label holds entities
+    const totalsButton = $("<button>", { type: "button" })
+      .addClass("pvtRowTotalsButton")
+      .attr({ "aria-haspopup": "dialog", "aria-expanded": "false", title: totalsTip })
+      .append(
+        $("<span>").html(opts.localeStrings.totals),
+        $("<span>").addClass("pvtRowTotalsCaret").attr("aria-hidden", "true").html(" &#x25BE;"),
+      );
     const totalsInput = $("<input>", { type: "text" })
-      .addClass("pvtRowTotalsExpression")
+      .addClass("pvtExpression pvtRowTotalsExpression")
       .attr({
         placeholder: opts.localeStrings.expressionPlaceholder,
         autocomplete: "off",
@@ -652,50 +661,106 @@ function pivotUI(
         "aria-label": totalsTip,
       })
       .val(rowTotals?.text ?? "");
-    const totalsError = $("<div>").addClass("pvtRowTotalsError").attr("role", "alert");
-    const totalsBox = $("<div>")
-      .addClass("pvtRowTotalsBox")
+    const totalsError = $("<div>").addClass("pvtExpressionError").attr("role", "alert");
+    const totalsPopup = $("<div>")
+      .addClass("pvtFilterBox")
+      .attr({ role: "dialog", "aria-label": totalsName, tabindex: "-1" })
+      .hide()
       .append(
-        $("<label>").append(
-          $("<span>").addClass("pvtRowTotalsLabel").html(opts.localeStrings.totals),
-          totalsInput,
-        ),
-        totalsError,
+        $("<h4>").append($("<span>").addClass("pvtRowTotalsLabel").html(opts.localeStrings.totals)),
+        $("<div>")
+          .addClass("pvtExpressionBox")
+          .append(
+            $("<label>").append(
+              $("<span>").addClass("pvtExpressionLabel").text(opts.localeStrings.expression),
+              totalsInput,
+            ),
+            totalsError,
+          ),
       );
-    const applyRowTotals = () => {
+    // the button says when a filter is on, with the same mark as a filtered attribute
+    const showTotalsFilter = () => {
+      const text = rowTotals?.text ?? "";
+      totalsButton
+        .toggleClass("pvtFilteredAttribute", text !== "")
+        .attr("title", text === "" ? totalsTip : `${totalsTip}: ${text}`);
+    };
+    showTotalsFilter();
+
+    const totalsEntry: OpenBox = {
+      cancel: () => closeTotals(),
+      dismiss: () => closeTotals(false),
+      owns: (target) => totalsPopup[0].contains(target) || totalsButton[0].contains(target),
+      isAttached: () => $.contains(document.documentElement, totalsPopup[0]),
+    };
+    const closeTotals = (restoreFocus = true) => {
+      // give the focus back to the button, but only if the person was in the box
+      const hadFocus = restoreFocus && totalsPopup[0].contains(document.activeElement);
+      // what was typed and not applied is dropped
+      totalsInput.val(rowTotals?.text ?? "").removeAttr("aria-invalid");
+      totalsError.text("");
+      totalsPopup.hide();
+      totalsButton.attr("aria-expanded", "false");
+      const at = openBoxes.indexOf(totalsEntry);
+      if (at !== -1) openBoxes.splice(at, 1);
+      if (hadFocus) totalsButton[0].focus();
+    };
+    const openTotals = (fromKeyboard: boolean) => {
+      // shown first: a hidden element has no offset parent to measure from
+      totalsPopup.show().css(boxPosition(totalsPopup, totalsButton));
+      totalsButton.attr("aria-expanded", "true");
+      if (openBoxes.indexOf(totalsEntry) === -1) openBoxes.push(totalsEntry);
+      listenForDismissal();
+      // with the keyboard the focus goes to the text box; with a pointer it goes to the box itself,
+      // so Escape works without a touch screen's on-screen keyboard opening
+      (fromKeyboard ? totalsInput : totalsPopup)[0].focus();
+    };
+    const applyTotals = () => {
       const typed = String(totalsInput.val()).trim();
       let test: ValuePredicate | null;
       try {
         test = parseExpression(typed);
       } catch (e) {
-        // nothing changes until it can be read
+        // stay open, say what is wrong, and put the cursor back in the box
         totalsError.text((e as Error).message);
-        totalsInput.attr("aria-invalid", "true");
+        totalsInput.attr("aria-invalid", "true")[0].focus();
         return;
       }
-      totalsError.text("");
-      totalsInput.removeAttr("aria-invalid").val(typed);
-      if (typed === (rowTotals?.text ?? "")) return;
+      const changed = typed !== (rowTotals?.text ?? "");
       rowTotals = test ? { text: typed, test } : null;
-      refresh();
+      showTotalsFilter();
+      closeTotals();
+      if (changed) refresh();
     };
-    totalsInput
-      .on("input", () => {
-        totalsError.text("");
-        totalsInput.removeAttr("aria-invalid");
-      })
-      .on("change", applyRowTotals)
-      .on("keydown", (e) => {
-        if (isEnter(e)) {
-          e.preventDefault();
-          applyRowTotals();
-        } else if (isEscape(e) && String(totalsInput.val()) !== (rowTotals?.text ?? "")) {
-          // Esc takes back what was typed and not applied
-          e.preventDefault();
-          totalsInput.val(rowTotals?.text ?? "").removeAttr("aria-invalid");
-          totalsError.text("");
-        }
-      });
+
+    $("<p>")
+      .appendTo(totalsPopup)
+      .append(
+        $("<button>", { type: "button" })
+          .text(opts.localeStrings.apply)
+          .attr("title", opts.localeStrings.tipApply)
+          .on("click", applyTotals),
+        $("<button>", { type: "button" })
+          .text(opts.localeStrings.cancel)
+          .attr("title", opts.localeStrings.tipCancel)
+          .on("click", () => closeTotals()),
+      );
+    totalsInput.on("input", () => {
+      totalsError.text("");
+      totalsInput.removeAttr("aria-invalid");
+    });
+    // Enter applies. On a button it presses that button, as usual.
+    totalsPopup.on("keydown", (e) => {
+      if (!isEnter(e) || $(e.target).is("button")) return;
+      e.preventDefault();
+      applyTotals();
+    });
+    // a click that comes from the keyboard (Enter or Space on the button) has a detail of 0
+    totalsButton.on("click", (e) => {
+      if (totalsButton.attr("aria-expanded") === "true") closeTotals();
+      else openTotals((e.originalEvent as MouseEvent | undefined)?.detail === 0);
+    });
+    const totalsBox = $("<div>").addClass("pvtRowTotalsBox").append(totalsButton, totalsPopup);
 
     $("<td>")
       .addClass("pvtVals pvtUiCell")

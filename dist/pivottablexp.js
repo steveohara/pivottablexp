@@ -1714,7 +1714,7 @@
 			const expressions = readExpressions(opts, attrValues);
 			let rowTotals = readRowTotals(opts);
 			const uiTable = (0, jquery.default)("<table>", { class: "pvtUi" }).attr("cellpadding", 5);
-			const rendererControl = (0, jquery.default)("<td>").addClass("pvtUiCell");
+			const rendererControl = (0, jquery.default)("<td>").addClass("pvtRendererControl pvtUiCell");
 			const renderer = (0, jquery.default)("<select>").addClass("pvtRenderer").appendTo(rendererControl).on("change", () => refresh());
 			for (const x of Object.keys(opts.renderers)) (0, jquery.default)("<option>").val(x).html(x).appendTo(renderer);
 			const unused = (0, jquery.default)("<td>").addClass("pvtAxisContainer pvtUnused pvtUiCell");
@@ -1768,50 +1768,91 @@
 			const rowOrderArrow = orderArrow("pvtRowOrder", opts.rowOrder, "rows", "rowSymbol");
 			const colOrderArrow = orderArrow("pvtColOrder", opts.colOrder, "cols", "colSymbol");
 			const totalsTip = opts.localeStrings.tipRowTotals;
-			const totalsInput = (0, jquery.default)("<input>", { type: "text" }).addClass("pvtRowTotalsExpression").attr({
+			const totalsName = (0, jquery.default)("<span>").html(opts.localeStrings.totals).text();
+			const totalsButton = (0, jquery.default)("<button>", { type: "button" }).addClass("pvtRowTotalsButton").attr({
+				"aria-haspopup": "dialog",
+				"aria-expanded": "false",
+				title: totalsTip
+			}).append((0, jquery.default)("<span>").html(opts.localeStrings.totals), (0, jquery.default)("<span>").addClass("pvtRowTotalsCaret").attr("aria-hidden", "true").html(" &#x25BE;"));
+			const totalsInput = (0, jquery.default)("<input>", { type: "text" }).addClass("pvtExpression pvtRowTotalsExpression").attr({
 				placeholder: opts.localeStrings.expressionPlaceholder,
 				autocomplete: "off",
 				spellcheck: "false",
 				title: totalsTip,
 				"aria-label": totalsTip
 			}).val((_rowTotals$text = rowTotals === null || rowTotals === void 0 ? void 0 : rowTotals.text) !== null && _rowTotals$text !== void 0 ? _rowTotals$text : "");
-			const totalsError = (0, jquery.default)("<div>").addClass("pvtRowTotalsError").attr("role", "alert");
-			const totalsBox = (0, jquery.default)("<div>").addClass("pvtRowTotalsBox").append((0, jquery.default)("<label>").append((0, jquery.default)("<span>").addClass("pvtRowTotalsLabel").html(opts.localeStrings.totals), totalsInput), totalsError);
-			const applyRowTotals = () => {
+			const totalsError = (0, jquery.default)("<div>").addClass("pvtExpressionError").attr("role", "alert");
+			const totalsPopup = (0, jquery.default)("<div>").addClass("pvtFilterBox").attr({
+				role: "dialog",
+				"aria-label": totalsName,
+				tabindex: "-1"
+			}).hide().append((0, jquery.default)("<h4>").append((0, jquery.default)("<span>").addClass("pvtRowTotalsLabel").html(opts.localeStrings.totals)), (0, jquery.default)("<div>").addClass("pvtExpressionBox").append((0, jquery.default)("<label>").append((0, jquery.default)("<span>").addClass("pvtExpressionLabel").text(opts.localeStrings.expression), totalsInput), totalsError));
+			const showTotalsFilter = () => {
 				var _rowTotals$text2;
+				const text = (_rowTotals$text2 = rowTotals === null || rowTotals === void 0 ? void 0 : rowTotals.text) !== null && _rowTotals$text2 !== void 0 ? _rowTotals$text2 : "";
+				totalsButton.toggleClass("pvtFilteredAttribute", text !== "").attr("title", text === "" ? totalsTip : `${totalsTip}: ${text}`);
+			};
+			showTotalsFilter();
+			const totalsEntry = {
+				cancel: () => closeTotals(),
+				dismiss: () => closeTotals(false),
+				owns: (target) => totalsPopup[0].contains(target) || totalsButton[0].contains(target),
+				isAttached: () => jquery.default.contains(document.documentElement, totalsPopup[0])
+			};
+			const closeTotals = (restoreFocus = true) => {
+				var _rowTotals$text3;
+				const hadFocus = restoreFocus && totalsPopup[0].contains(document.activeElement);
+				totalsInput.val((_rowTotals$text3 = rowTotals === null || rowTotals === void 0 ? void 0 : rowTotals.text) !== null && _rowTotals$text3 !== void 0 ? _rowTotals$text3 : "").removeAttr("aria-invalid");
+				totalsError.text("");
+				totalsPopup.hide();
+				totalsButton.attr("aria-expanded", "false");
+				const at = openBoxes.indexOf(totalsEntry);
+				if (at !== -1) openBoxes.splice(at, 1);
+				if (hadFocus) totalsButton[0].focus();
+			};
+			const openTotals = (fromKeyboard) => {
+				totalsPopup.show().css(boxPosition(totalsPopup, totalsButton));
+				totalsButton.attr("aria-expanded", "true");
+				if (openBoxes.indexOf(totalsEntry) === -1) openBoxes.push(totalsEntry);
+				listenForDismissal();
+				(fromKeyboard ? totalsInput : totalsPopup)[0].focus();
+			};
+			const applyTotals = () => {
+				var _rowTotals$text4;
 				const typed = String(totalsInput.val()).trim();
 				let test;
 				try {
 					test = parseExpression(typed);
 				} catch (e) {
 					totalsError.text(e.message);
-					totalsInput.attr("aria-invalid", "true");
+					totalsInput.attr("aria-invalid", "true")[0].focus();
 					return;
 				}
-				totalsError.text("");
-				totalsInput.removeAttr("aria-invalid").val(typed);
-				if (typed === ((_rowTotals$text2 = rowTotals === null || rowTotals === void 0 ? void 0 : rowTotals.text) !== null && _rowTotals$text2 !== void 0 ? _rowTotals$text2 : "")) return;
+				const changed = typed !== ((_rowTotals$text4 = rowTotals === null || rowTotals === void 0 ? void 0 : rowTotals.text) !== null && _rowTotals$text4 !== void 0 ? _rowTotals$text4 : "");
 				rowTotals = test ? {
 					text: typed,
 					test
 				} : null;
-				refresh();
+				showTotalsFilter();
+				closeTotals();
+				if (changed) refresh();
 			};
+			(0, jquery.default)("<p>").appendTo(totalsPopup).append((0, jquery.default)("<button>", { type: "button" }).text(opts.localeStrings.apply).attr("title", opts.localeStrings.tipApply).on("click", applyTotals), (0, jquery.default)("<button>", { type: "button" }).text(opts.localeStrings.cancel).attr("title", opts.localeStrings.tipCancel).on("click", () => closeTotals()));
 			totalsInput.on("input", () => {
 				totalsError.text("");
 				totalsInput.removeAttr("aria-invalid");
-			}).on("change", applyRowTotals).on("keydown", (e) => {
-				var _rowTotals$text3;
-				if (isEnter(e)) {
-					e.preventDefault();
-					applyRowTotals();
-				} else if (isEscape(e) && String(totalsInput.val()) !== ((_rowTotals$text3 = rowTotals === null || rowTotals === void 0 ? void 0 : rowTotals.text) !== null && _rowTotals$text3 !== void 0 ? _rowTotals$text3 : "")) {
-					var _rowTotals$text4;
-					e.preventDefault();
-					totalsInput.val((_rowTotals$text4 = rowTotals === null || rowTotals === void 0 ? void 0 : rowTotals.text) !== null && _rowTotals$text4 !== void 0 ? _rowTotals$text4 : "").removeAttr("aria-invalid");
-					totalsError.text("");
-				}
 			});
+			totalsPopup.on("keydown", (e) => {
+				if (!isEnter(e) || (0, jquery.default)(e.target).is("button")) return;
+				e.preventDefault();
+				applyTotals();
+			});
+			totalsButton.on("click", (e) => {
+				var _e$originalEvent;
+				if (totalsButton.attr("aria-expanded") === "true") closeTotals();
+				else openTotals(((_e$originalEvent = e.originalEvent) === null || _e$originalEvent === void 0 ? void 0 : _e$originalEvent.detail) === 0);
+			});
+			const totalsBox = (0, jquery.default)("<div>").addClass("pvtRowTotalsBox").append(totalsButton, totalsPopup);
 			(0, jquery.default)("<td>").addClass("pvtVals pvtUiCell").appendTo(tr1).append(aggregator).append(rowOrderArrow).append(colOrderArrow).append((0, jquery.default)("<br>")).append(totalsBox);
 			(0, jquery.default)("<td>").addClass("pvtAxisContainer pvtHorizList pvtCols pvtUiCell").appendTo(tr1);
 			const tr2 = (0, jquery.default)("<tr>").appendTo(uiTable);
