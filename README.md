@@ -419,7 +419,7 @@ $("#output").pivotViewer(data, {pivotUI: {rows: ["color"], cols: ["shape"]}});
 * The table is sized to fit the browser window (`fitToWindow: false` to disable).
 * Values of the form `<a href="https://...">text</a>` are shown as links; only plain `http(s)` links are converted (`linkLabels: false` to disable).
 * `locale: "fr"` is the language of the interface: it is passed on to `pivotUI()` and translates the tooltip of the arrow that shows or hides the controls. Load the matching `pivottablexp.fr.js` first. The default is `"en"`.
-* Other options: `storageKey`, `state` (initial state, defaults to the embedded one) and `fileName`. Options for `pivotUI()` go in `pivotUI`, and the viewer defaults to `sortAttributes`, `autoSortUnusedAttrs`, `menuLimit: 1500` and `value_z_to_a` sorting.
+* Other options: `storageKey`, `state` (initial state, defaults to the embedded one) and `fileName`. Options for `pivotUI()` go in `pivotUI`, and the viewer defaults to `sortAttributes`, `autoSortUnusedAttrs`, `menuLimit: 2000` and `value_z_to_a` sorting.
 
 ## Where is the documentation?
 

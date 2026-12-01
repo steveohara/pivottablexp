@@ -155,7 +155,7 @@
 			sortAttributes: true,
 			autoSortUnusedAttrs: true,
 			unusedAttrsVertical: false,
-			menuLimit: 1500,
+			menuLimit: 2e3,
 			...opts.pivotUI,
 			...(_opts$state = opts.state) !== null && _opts$state !== void 0 ? _opts$state : readEmbeddedState(),
 			storageKey: opts.storageKey,
