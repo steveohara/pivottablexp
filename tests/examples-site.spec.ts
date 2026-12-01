@@ -107,6 +107,32 @@ describe("examples site", () => {
     }
   });
 
+  it("only needs what the Pages workflow publishes: index.html, examples and dist", () => {
+    // every file a page loads by a relative address must exist, and live in a published place
+    const pages = [
+      "index.html",
+      "examples/index.html",
+      ...site.examples.map((e) => `examples/${e.id}.html`),
+    ];
+    const stray: string[] = [];
+    for (const file of pages) {
+      const html = readFileSync(join(root, file), "utf8");
+      for (const [, , address] of html.matchAll(/\b(src|href)="([^"#?]+)[^"]*"/g)) {
+        if (/^([a-z]+:|\/\/|mailto:)/i.test(address)) continue;
+        const target = join(root, file, "..", address);
+        const relative = target.slice(root.length + 1);
+        const published = relative === "index.html" || /^(examples|dist)(\/|$)/.test(relative);
+        if (!published || !existsSync(target)) stray.push(`${file} -> ${address}`);
+      }
+    }
+    expect(stray).toEqual([]);
+
+    const workflow = readFileSync(join(root, ".github/workflows/ci.yml"), "utf8");
+    expect(workflow).toContain("cp index.html .nojekyll _site/");
+    expect(workflow).toContain("cp -R examples dist _site/");
+    expect(workflow).toContain("needs: check");
+  });
+
   it("has the landing page and the gallery", () => {
     expect(readFileSync(join(root, "index.html"), "utf8")).toContain('data-page="landing"');
     expect(readFileSync(join(examplesDir, "index.html"), "utf8")).toContain('data-page="gallery"');

@@ -20,7 +20,7 @@
 | `dist/` | Built output, committed. Never edited by hand. |
 | `examples/`, `index.html` | The examples site for GitHub Pages: the landing page, the gallery, 26 example pages. `examples/assets/` holds `examples.js` (the list), `site.js`, `site.css` and `thumbs/` (generated). |
 | `scripts/examples-site.mjs` | `thumbnails`, `check` and `shot` for the examples site, with headless Chrome and a temporary local web server. |
-| `.github/workflows/ci.yml` | Typecheck, lint, format check, tests, build, then fails if `dist/` changed. |
+| `.github/workflows/ci.yml` | Typecheck, lint, format check, tests, build, then fails if `dist/` changed. On `master`, once those pass, its `pages` job publishes `index.html`, `examples/` and `dist/` (only those) to GitHub Pages. |
 | `.kiro/steering/` | These rules: the **source of truth** for every coding agent. `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `opencode.json` and `.github/copilot-instructions.md` only point here. When a steering file is added, renamed or removed, update both lists in `AGENTS.md` (`tests/agent-instructions.spec.ts` checks). |
 
 Commands: `npm run build`, `test`, `typecheck`, `lint`, `format`, `format:check`, `check`, `serve`.

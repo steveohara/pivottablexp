@@ -48,19 +48,21 @@ The animation above is based on the [Canadian Parliament 2012 dataset example](h
 
 ## Where are the demos/examples?
 
-The [`examples`](examples) folder is a small site: a landing page (`index.html` at the root of the repository), a searchable gallery with a thumbnail for each example (`examples/index.html`), and 26 example pages. Each page shows a live demo and the code that built it, in a light or dark theme (it follows your system, with a switch in the header). They all use the files in `dist/`, so they run PivotTableXP.
+The [live examples](https://steveohara.github.io/pivottablexp/) are published from the [`examples`](examples) folder, which is a small site: a landing page (`index.html` at the root of the repository), a searchable gallery with a thumbnail for each example (`examples/index.html`), and 26 example pages. Each page shows a live demo and the code that built it, in a light or dark theme (it follows your system, with a switch in the header). They all use the files in `dist/`, so they run PivotTableXP.
 
 To look at them locally, run `npm run serve` (see [How can I build the code and run the tests?](#how-can-i-build-the-code-and-run-the-tests)). The pages need an internet connection, because they load jQuery and the chart libraries from a CDN. Start with `examples/viewer.html`, which shows the features that are new in PivotTableXP.
 
-### Publishing the examples on GitHub Pages
+### The examples site on GitHub Pages
 
-The site is plain static files and every link is relative, so it works from any address, including the `/pivottablexp/` sub-path of a project site. There is no build step, because `dist/` is committed.
+The examples are published at **https://steveohara.github.io/pivottablexp/**. The site is the landing page, the `examples` folder and the `dist` folder, and nothing else of the repository. Every link in it is relative, so it works under the `/pivottablexp/` sub-path.
+
+It is published by the `pages` job in `.github/workflows/ci.yml`. The job runs on every push to `master`, but only after the checks (the type check, lint, tests, build and the check that `dist` is up to date) have passed. To publish your own copy of the repository:
 
 1. On GitHub, open the repository's Settings, then Pages.
-2. Under Build and deployment, choose "Deploy from a branch", then the `master` branch and the `/ (root)` folder.
-3. After a minute the site is at `https://<your user name>.github.io/pivottablexp/`.
+2. Under Build and deployment, set the source to "GitHub Actions".
+3. Push to `master`. The site appears at `https://<your user name>.github.io/<repository name>/` a minute or so later.
 
-The `dist` files are served from the same site (for example `/dist/pivottablexp.min.js`). The `.nojekyll` file at the root stops GitHub Pages from running its Jekyll processing over the files. This has not been tried on a live Pages site yet.
+The built files are served from the same site (for example `/dist/pivottablexp.min.js`). They are not versioned there, and they change with every push, so copy them into your project instead of linking to them. To test a published site, run `SITE_URL=https://<your user name>.github.io/<repository name> node scripts/examples-site.mjs check`.
 
 ### Adding or changing an example
 

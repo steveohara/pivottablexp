@@ -26,6 +26,8 @@ The examples are a static site for GitHub Pages. The README ("Adding or changing
   copy it into `site.css`. A look-and-feel change is made in `src/css/pivottablexp.modern.css`, and the thumbnails of every page are retaken.
 - A page holds only its demo and its own script. `assets/site.js` builds the header, intro, code listing and pager around it, and
   `assets/site.css` styles it. Do not copy those into a page. `viewer.html` is the one standalone page (it saves copies of itself).
+- The site is published by the `pages` job in `.github/workflows/ci.yml`, and it publishes only `index.html`, `examples/` and `dist/`.
+  A page must not load anything from outside those (a test checks it), so put a new asset under `examples/assets/`.
 - Every link and asset in the site is relative, so it works under `/<repository>/` on GitHub Pages. Never write an absolute path
   such as `/dist/pivottablexp.js`.
 - Load jQuery and the chart libraries from the CDN versions the other pages use. No analytics or other tracking, ever.

@@ -8,6 +8,10 @@
 // It serves the repository from a temporary local web server and drives the system Chrome in
 // headless mode, so it needs Chrome (set CHROME to its path if it is not found) and an internet
 // connection, because the examples load their libraries from a CDN. Nothing is installed.
+//
+// To test a published site instead of the local files, set SITE_URL to its address (with the
+// repository's sub-path, and no trailing slash), for example
+//   SITE_URL=https://steveohara.github.io/pivottablexp node scripts/examples-site.mjs check
 
 import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -215,7 +219,12 @@ const ids = only.length
     ? [only[0]]
     : only
   : [...manifest.examples.map((e) => e.id), ...(command === "check" ? ["landing", "gallery"] : [])];
-const { server, origin } = await serve();
+const published = process.env.SITE_URL?.replace(/\/+$/, "");
+if (published && command === "thumbnails") {
+  console.error("Thumbnails are taken from the local files, so SITE_URL cannot be used with them.");
+  process.exit(2);
+}
+const { server, origin } = published ? { server: null, origin: published } : await serve();
 try {
   const bad =
     command === "shot"
@@ -230,5 +239,5 @@ try {
   );
   process.exitCode = bad.length ? 1 : 0;
 } finally {
-  server.close();
+  server?.close();
 }
