@@ -1,0 +1,58 @@
+dist/pivottablexp.gchart_renderers.js.map
+  h_32373f709924d7 1
+dist/pivottablexp.gchart_renderers.min.js.map
+  h_32373f709924d7 1
+dist/pivottablexp.js
+  h_32373f709924d7 30-36,70-77,96-108,110-113,115-125,129-130,172,175-178,218,222-224,228-231,303-323,431-478,485,491-493,497,500,502,504-505,510-512,516,526-527,530-531,533-537,539-555,557-558,597,605,809,812-813,829-835,838,841,847,850,976,1525-1526,1531-1532,1696,1703,1834,1889,1892-1894
+dist/pivottablexp.js.map
+  h_32373f709924d7 1
+dist/pivottablexp.min.js
+  h_32373f709924d7 1
+dist/pivottablexp.min.js.map
+  h_32373f709924d7 1
+dist/pivottablexp.mjs
+  h_32373f709924d7 3-9,43-50,69-81,83-86,88-98,102-103,145,148-151,191,195-197,201-204,276-296,404-451,458,464-466,470,473,475,477-478,483-485,489,499-500,503-504,506-510,512-528,530-531,570,578,782,785-786,802-808,811,814,820,823,949,1498-1499,1504-1505,1669,1676,1807,1862,1865-1867
+dist/pivottablexp.mjs.map
+  h_32373f709924d7 1
+dist/types/postprocess.d.ts
+  h_32373f709924d7 1-5
+dist/types/utils.d.ts
+  h_32373f709924d7 2-6
+src/aggregators.ts
+  h_32373f709924d7 29,31,34-37,87,91-93,97-100,207-231
+src/pivotdata.ts
+  h_32373f709924d7 17,43-44,47-48,148-155,158,161,168,171,214
+src/postprocess.ts
+  h_32373f709924d7 6-55,70,77-79,84,87,90,94-95,106-108,113-115,125-151,154-155
+src/table_renderer.ts
+  h_32373f709924d7 62-63,65,73
+src/ui.ts
+  h_32373f709924d7 15,265-268,273-276,523,531,748-750,821-825,828-829
+src/utils.ts
+  h_32373f709924d7 4-11,68-77,108-122,125-142,144,149-150
+tests/aggregators.spec.ts
+  h_32373f709924d7 1-219
+tests/click-callback.spec.ts
+  h_32373f709924d7 1-145
+tests/derived-attributes.spec.ts
+  h_32373f709924d7 1-82
+tests/exclusions.spec.ts
+  h_32373f709924d7 1-92
+tests/postprocess.spec.ts
+  h_32373f709924d7 1-260
+tests/prototype-keys.spec.ts
+  h_32373f709924d7 1-102
+tests/sorting.spec.ts
+  h_32373f709924d7 1-199
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7da75308642238ba940f0cd36ce45d71bb8f35d4",
+  "prompts": {},
+  "humans": {
+    "h_32373f709924d7": {
+      "author": "Steve O'Hara <sohara@pivotal-solutions.co.uk>"
+    }
+  }
+}
