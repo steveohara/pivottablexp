@@ -14,7 +14,7 @@ import type {
   Sorters,
   Value,
 } from "./types";
-import { getSort, naturalSort } from "./utils";
+import { dictionary, getSort, naturalSort } from "./utils";
 
 const KEY_SEPARATOR = String.fromCharCode(0);
 
@@ -40,11 +40,12 @@ export class PivotData {
   colOrder: Order;
   derivedAttributes: DerivedAttributes;
   filter: (record: PivotRecord) => boolean;
-  tree: Record<string, Record<string, Aggregator>> = {};
+  // looked up by text from the data, so they have no prototype (see dictionary)
+  tree: Record<string, Record<string, Aggregator>> = dictionary();
   rowKeys: Key[] = [];
   colKeys: Key[] = [];
-  rowTotals: Record<string, Aggregator> = {};
-  colTotals: Record<string, Aggregator> = {};
+  rowTotals: Record<string, Aggregator> = dictionary();
+  colTotals: Record<string, Aggregator> = dictionary();
   allTotal: Aggregator;
   sorted = false;
 
@@ -144,23 +145,30 @@ export class PivotData {
   sortKeys = (): void => {
     if (this.sorted) return;
     this.sorted = true;
-    const v = (r: Key, c: Key) => this.getAggregator(r, c).value();
+    // the total of each key is worked out once, not again for every comparison it takes part in
+    const byTotal = (keys: Key[], totalOf: (key: Key) => Value, direction: 1 | -1) => {
+      const totals = new Map<Key, Value>();
+      for (const key of keys) totals.set(key, totalOf(key));
+      keys.sort((a, b) => direction * naturalSort(totals.get(a), totals.get(b)));
+    };
+    const rowTotal = (key: Key) => this.getAggregator(key, []).value();
+    const colTotal = (key: Key) => this.getAggregator([], key).value();
     switch (this.rowOrder) {
       case "value_a_to_z":
-        this.rowKeys.sort((a, b) => naturalSort(v(a, []), v(b, [])));
+        byTotal(this.rowKeys, rowTotal, 1);
         break;
       case "value_z_to_a":
-        this.rowKeys.sort((a, b) => -naturalSort(v(a, []), v(b, [])));
+        byTotal(this.rowKeys, rowTotal, -1);
         break;
       default:
         this.rowKeys.sort(this.arrSort(this.rowAttrs));
     }
     switch (this.colOrder) {
       case "value_a_to_z":
-        this.colKeys.sort((a, b) => naturalSort(v([], a), v([], b)));
+        byTotal(this.colKeys, colTotal, 1);
         break;
       case "value_z_to_a":
-        this.colKeys.sort((a, b) => -naturalSort(v([], a), v([], b)));
+        byTotal(this.colKeys, colTotal, -1);
         break;
       default:
         this.colKeys.sort(this.arrSort(this.colAttrs));
@@ -203,7 +211,7 @@ export class PivotData {
     }
 
     if (colKey.length !== 0 && rowKey.length !== 0) {
-      if (!this.tree[flatRowKey]) this.tree[flatRowKey] = {};
+      if (!this.tree[flatRowKey]) this.tree[flatRowKey] = dictionary();
       if (!this.tree[flatRowKey][flatColKey]) {
         this.tree[flatRowKey][flatColKey] = this.aggregator(this, rowKey, colKey);
       }

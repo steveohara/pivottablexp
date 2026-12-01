@@ -12,7 +12,7 @@ import type {
   PivotUIOptions,
   Value,
 } from "./types";
-import { getSort, naturalSort } from "./utils";
+import { dictionary, getSort, naturalSort } from "./utils";
 
 /** The options of pivotUI once the defaults have been applied */
 type ResolvedOptions = Required<Omit<PivotUIOptions, "localeStrings">> & {
@@ -262,14 +262,18 @@ function createAttribute(attr: string, index: number, ctx: FilterBoxContext) {
 
     const checkContainer = $("<div>").addClass("pvtCheckContainer").appendTo(valueList);
 
+    // as sets, because each of the values listed is looked up in them
+    const included = opts.inclusions[attr] ? new Set(opts.inclusions[attr]) : null;
+    const excluded = opts.exclusions[attr] ? new Set(opts.exclusions[attr]) : null;
+
     for (const value of values.sort(getSort(opts.sorters, attr))) {
       const valueCount = attrValues[attr][value];
       const filterItem = $("<label>");
       let filterItemExcluded = false;
-      if (opts.inclusions[attr]) {
-        filterItemExcluded = !opts.inclusions[attr].includes(value);
-      } else if (opts.exclusions[attr]) {
-        filterItemExcluded = opts.exclusions[attr].includes(value);
+      if (included) {
+        filterItemExcluded = !included.has(value);
+      } else if (excluded) {
+        filterItemExcluded = excluded.has(value);
       }
       hasExcludedItem ||= filterItemExcluded;
       $("<input>")
@@ -516,7 +520,7 @@ function pivotUI(
   try {
     // do a first pass on the data to cache a materialized copy of any
     // function-valued inputs and to compute dimension cardinalities
-    const attrValues: AttrValues = {};
+    const attrValues: AttrValues = dictionary();
     const materializedInput: PivotRecord[] = [];
     let recordsProcessed = 0;
     PivotData.forEachRecord(input, opts.derivedAttributes, (record) => {
@@ -524,7 +528,7 @@ function pivotUI(
       materializedInput.push(record);
       for (const attr of Object.keys(record)) {
         if (attrValues[attr] == null) {
-          attrValues[attr] = {};
+          attrValues[attr] = dictionary();
           if (recordsProcessed > 0) attrValues[attr]["null"] = recordsProcessed;
         }
       }
@@ -741,7 +745,9 @@ function pivotUI(
     // set up for refreshing
     const refreshDelayed = () => {
       const subopts: PivotOptions & { cols: string[]; rows: string[] } = {
-        derivedAttributes: opts.derivedAttributes,
+        // none: the first pass above has already worked them out and stored them in materializedInput,
+        // and doing it again for every refresh is slow and doubles a value that replaces an attribute
+        derivedAttributes: {},
         localeStrings: opts.localeStrings,
         rendererOptions: opts.rendererOptions,
         sorters: opts.sorters,
@@ -812,11 +818,15 @@ function pivotUI(
       });
 
       const expressionTests = [...expressions].map(([attr, { test }]) => [attr, test] as const);
+      // the unticked values of each attribute as a set, as there may be a great many of them to look up
+      // for every record. An expression replaces the ticked values of its attribute.
+      const excluded = Object.keys(exclusions)
+        .filter((attr) => !expressions.has(attr))
+        .map((attr) => [attr, new Set(exclusions[attr])] as const);
       subopts.filter = (record) => {
         if (!opts.filter(record)) return false;
-        for (const k in exclusions) {
-          if (expressions.has(k)) continue; // an expression replaces the ticked values
-          if (exclusions[k].includes("" + (record[k] ?? "null"))) return false;
+        for (const [attr, values] of excluded) {
+          if (values.has("" + (record[attr] ?? "null"))) return false;
         }
         for (const [attr, test] of expressionTests) {
           if (!test(record[attr])) return false;

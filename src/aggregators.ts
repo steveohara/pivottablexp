@@ -26,10 +26,15 @@ const uniques =
   (fn: (uniq: Value[]) => Value, formatter: Formatter = usFmtInt): AggregatorFactory =>
   ([attr] = []) =>
   () => {
+    // the list keeps the order the values came in, the set tells at once whether one has been seen
     const uniq: Value[] = [];
+    const seen = new Set<Value>();
     return {
       push(record: PivotRecord) {
-        if (!uniq.includes(record[attr])) uniq.push(record[attr]);
+        const value = record[attr];
+        if (seen.has(value)) return;
+        seen.add(value);
+        uniq.push(value);
       },
       value: () => fn(uniq),
       format: formatter,
@@ -79,14 +84,20 @@ const quantile =
   ([attr] = []) =>
   () => {
     const vals: number[] = [];
+    let sorted = true; // false when values have arrived since they were last put in order
     return {
       push(record: PivotRecord) {
         const x = parseFloat(record[attr]);
-        if (!isNaN(x)) vals.push(x);
+        if (isNaN(x)) return;
+        vals.push(x);
+        sorted = false;
       },
       value() {
         if (vals.length === 0) return null;
-        vals.sort((a, b) => a - b);
+        if (!sorted) {
+          vals.sort((a, b) => a - b);
+          sorted = true;
+        }
         const i = (vals.length - 1) * q;
         return (vals[Math.floor(i)] + vals[Math.ceil(i)]) / 2.0;
       },
@@ -193,19 +204,31 @@ const fractionOf =
     type: "total" | "row" | "col" = "total",
     formatter: Formatter = usFmtPct,
   ): AggregatorFactory =>
-  (...x) =>
-  (data?: PivotData, rowKey?: Key, colKey?: Key) => {
-    const selector = { total: [[], []], row: [rowKey, []], col: [[], colKey] }[type] as [Key, Key];
-    const inner = wrapped(...x)(data, rowKey, colKey);
-    return {
-      inner,
-      push: (record: PivotRecord) => inner.push(record),
-      format: formatter,
-      value() {
-        const denominator = (data as PivotData).getAggregator(...selector) as Aggregator;
-        return inner.value() / (denominator.inner as Aggregator).value();
-      },
-      numInputs: wrapped(...x)().numInputs,
+  (...x) => {
+    // set up once for all the cells, which each need their own aggregator
+    const make = wrapped(...x);
+    let numInputs: number | undefined;
+    let numInputsKnown = false;
+    return (data?: PivotData, rowKey?: Key, colKey?: Key) => {
+      const inner = make(data, rowKey, colKey);
+      if (!numInputsKnown) {
+        // how many attributes the wrapped aggregator needs does not depend on the cell
+        numInputs = make().numInputs;
+        numInputsKnown = true;
+      }
+      return {
+        inner,
+        push: (record: PivotRecord) => inner.push(record),
+        format: formatter,
+        value() {
+          const selector = (
+            type === "total" ? [[], []] : type === "row" ? [rowKey, []] : [[], colKey]
+          ) as [Key, Key];
+          const denominator = (data as PivotData).getAggregator(...selector) as Aggregator;
+          return inner.value() / (denominator.inner as Aggregator).value();
+        },
+        numInputs,
+      };
     };
   };
 

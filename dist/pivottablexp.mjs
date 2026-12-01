@@ -1,5 +1,12 @@
 import $ from "jquery";
 // src/utils.ts
+/**
+* An empty object for looking things up by text that comes from the data. It has no prototype, so a value
+* called "constructor" or "toString" is not mistaken for one of the properties that every object has.
+*/
+function dictionary() {
+	return Object.create(null);
+}
 function addSeparators(nStr, thousandsSep, decimalSep) {
 	nStr += "";
 	const x = nStr.split(".");
@@ -31,9 +38,16 @@ var usFmtPct = numberFormat({
 	scaler: 100,
 	suffix: "%"
 });
-var rx = /(\d+)|(\D+)/g;
 var rd = /\d/;
 var rz = /^0/;
+var isDigit = (code) => code >= 48 && code <= 57;
+/** Where the run of digits, or the run of other characters, that begins at i ends */
+function chunkEnd(text, i) {
+	const digits = isDigit(text.charCodeAt(i));
+	let end = i + 1;
+	while (end < text.length && isDigit(text.charCodeAt(end)) === digits) end++;
+	return end;
+}
 var naturalSort = (as, bs) => {
 	if (bs != null && as == null) return -1;
 	if (as != null && bs == null) return 1;
@@ -52,22 +66,41 @@ var naturalSort = (as, bs) => {
 	const b = String(bs);
 	if (a === b) return 0;
 	if (!rd.test(a) || !rd.test(b)) return a > b ? 1 : -1;
-	const aChunks = a.match(rx);
-	const bChunks = b.match(rx);
-	while (aChunks.length && bChunks.length) {
-		const a1 = aChunks.shift();
-		const b1 = bChunks.shift();
-		if (a1 !== b1) {
-			if (rd.test(a1) && rd.test(b1)) return Number(a1.replace(rz, ".0")) - Number(b1.replace(rz, ".0"));
-			return a1 > b1 ? 1 : -1;
+	let i = 0;
+	let j = 0;
+	while (i < a.length && j < b.length) {
+		const iEnd = chunkEnd(a, i);
+		const jEnd = chunkEnd(b, j);
+		if (iEnd - i === jEnd - j) {
+			let same = true;
+			for (let k = 0; same && k < iEnd - i; k++) same = a.charCodeAt(i + k) === b.charCodeAt(j + k);
+			if (same) {
+				i = iEnd;
+				j = jEnd;
+				continue;
+			}
 		}
+		const a1 = a.slice(i, iEnd);
+		const b1 = b.slice(j, jEnd);
+		if (isDigit(a1.charCodeAt(0)) && isDigit(b1.charCodeAt(0))) return Number(a1.replace(rz, ".0")) - Number(b1.replace(rz, ".0"));
+		return a1 > b1 ? 1 : -1;
 	}
-	return aChunks.length - bChunks.length;
+	let aLeft = 0;
+	while (i < a.length) {
+		i = chunkEnd(a, i);
+		aLeft++;
+	}
+	let bLeft = 0;
+	while (j < b.length) {
+		j = chunkEnd(b, j);
+		bLeft++;
+	}
+	return aLeft - bLeft;
 };
 /** A sorter that puts the given values first, in the given order, and everything else after them */
 function sortAs(order) {
-	const mapping = {};
-	const lowerMapping = {};
+	const mapping = dictionary();
+	const lowerMapping = dictionary();
 	order.forEach((x, i) => {
 		mapping[x] = i;
 		if (typeof x === "string") lowerMapping[x.toLowerCase()] = i;
@@ -109,9 +142,13 @@ var count = (formatter = usFmtInt) => () => () => {
 };
 var uniques = (fn, formatter = usFmtInt) => ([attr] = []) => () => {
 	const uniq = [];
+	const seen = /* @__PURE__ */ new Set();
 	return {
 		push(record) {
-			if (!uniq.includes(record[attr])) uniq.push(record[attr]);
+			const value = record[attr];
+			if (seen.has(value)) return;
+			seen.add(value);
+			uniq.push(value);
 		},
 		value: () => fn(uniq),
 		format: formatter,
@@ -151,14 +188,20 @@ var extremes = (mode, formatter = usFmt) => ([attr] = []) => (data) => {
 };
 var quantile = (q, formatter = usFmt) => ([attr] = []) => () => {
 	const vals = [];
+	let sorted = true;
 	return {
 		push(record) {
 			const x = parseFloat(record[attr]);
-			if (!isNaN(x)) vals.push(x);
+			if (isNaN(x)) return;
+			vals.push(x);
+			sorted = false;
 		},
 		value() {
 			if (vals.length === 0) return null;
-			vals.sort((a, b) => a - b);
+			if (!sorted) {
+				vals.sort((a, b) => a - b);
+				sorted = true;
+			}
 			const i = (vals.length - 1) * q;
 			return (vals[Math.floor(i)] + vals[Math.ceil(i)]) / 2;
 		},
@@ -230,22 +273,27 @@ var sumOverSumBound80 = (upper = true, formatter = usFmt) => ([num, denom] = [])
 		numInputs: num != null && denom != null ? 0 : 2
 	};
 };
-var fractionOf = (wrapped, type = "total", formatter = usFmtPct) => (...x) => (data, rowKey, colKey) => {
-	const selector = {
-		total: [[], []],
-		row: [rowKey, []],
-		col: [[], colKey]
-	}[type];
-	const inner = wrapped(...x)(data, rowKey, colKey);
-	return {
-		inner,
-		push: (record) => inner.push(record),
-		format: formatter,
-		value() {
-			const denominator = data.getAggregator(...selector);
-			return inner.value() / denominator.inner.value();
-		},
-		numInputs: wrapped(...x)().numInputs
+var fractionOf = (wrapped, type = "total", formatter = usFmtPct) => (...x) => {
+	const make = wrapped(...x);
+	let numInputs;
+	let numInputsKnown = false;
+	return (data, rowKey, colKey) => {
+		const inner = make(data, rowKey, colKey);
+		if (!numInputsKnown) {
+			numInputs = make().numInputs;
+			numInputsKnown = true;
+		}
+		return {
+			inner,
+			push: (record) => inner.push(record),
+			format: formatter,
+			value() {
+				const selector = type === "total" ? [[], []] : type === "row" ? [rowKey, []] : [[], colKey];
+				const denominator = data.getAggregator(...selector);
+				return inner.value() / denominator.inner.value();
+			},
+			numInputs
+		};
 	};
 };
 /** Builders of aggregators: call one with its parameters to get an entry for the aggregators option */
@@ -353,62 +401,93 @@ var derivers = {
 	}
 };
 // src/postprocess.ts
-/** Calls f with the value and the element of every cell in scope that has a numeric value */
-function forEachCell(table, scope, f) {
-	table.find(scope).each(function() {
-		const x = $(this).data("value");
-		if (x != null && isFinite(x)) f(x, $(this));
-	});
+/**
+* The cells in scope that have a numeric value, each read once.
+* The cells are read from the NodeList itself: jQuery's own find() spreads the matches into a function
+* call, which throws a RangeError (the stack is exceeded) once there are about 125,000 of them.
+*/
+function numericCells(table, scope) {
+	const found = [];
+	for (const root of table.get()) {
+		const cells = root.querySelectorAll(scope);
+		for (let i = 0; i < cells.length; i++) {
+			const el = cells[i];
+			const x = $(el).data("value");
+			if (x != null && isFinite(x)) found.push({
+				x,
+				el
+			});
+		}
+	}
+	return found;
+}
+/**
+* Sorts the cells into one list for each row (or column), using the number in their class name
+* ("row3", "col0"). There is a list for every index below count, empty if no cell has it, and a cell
+* with a larger index is left out. One pass: searching the table for each index in turn would take
+* time in proportion to the square of the number of rows.
+*/
+function groupByIndex(cells, axis, count) {
+	const groups = Array.from({ length: Math.max(0, count) || 0 }, () => []);
+	const pattern = new RegExp(`(?:^|\\s)${axis}(\\d+)(?:\\s|$)`);
+	for (const cell of cells) {
+		var _groups$Number;
+		const found = pattern.exec(cell.el.className);
+		if (found) (_groups$Number = groups[Number(found[1])]) === null || _groups$Number === void 0 || _groups$Number.push(cell);
+	}
+	return groups;
+}
+/** The smallest and largest of the values (Math.min(...values) fails on a long list) */
+function extent(values) {
+	let min = 1e400;
+	let max = -1e400;
+	for (const x of values) {
+		if (x < min) min = x;
+		if (x > max) max = x;
+	}
+	return {
+		min,
+		max
+	};
 }
 $.fn.heatmap = function(scope = "heatmap", opts) {
 	var _opts$heatmap$colorSc, _opts$heatmap;
 	const numRows = this.data("numrows");
 	const numCols = this.data("numcols");
 	const colorScaleGenerator = (_opts$heatmap$colorSc = opts === null || opts === void 0 || (_opts$heatmap = opts.heatmap) === null || _opts$heatmap === void 0 ? void 0 : _opts$heatmap.colorScaleGenerator) !== null && _opts$heatmap$colorSc !== void 0 ? _opts$heatmap$colorSc : ((values) => {
-		const min = Math.min(...values);
-		const max = Math.max(...values);
+		const { min, max } = extent(values);
 		return (x) => {
 			const nonRed = 255 - Math.round(255 * (x - min) / (max - min));
 			return `rgb(255,${nonRed},${nonRed})`;
 		};
 	});
-	const heatmapper = (cellScope) => {
-		const values = [];
-		forEachCell(this, cellScope, (x) => values.push(x));
-		const colorScale = colorScaleGenerator(values);
-		forEachCell(this, cellScope, (x, elem) => elem.css("background-color", colorScale(x)));
+	const heatmapper = (cells) => {
+		const colorScale = colorScaleGenerator(cells.map((cell) => cell.x));
+		for (const { x, el } of cells) el.style.backgroundColor = colorScale(x);
 	};
 	switch (scope) {
 		case "heatmap":
-			heatmapper(".pvtVal");
+			heatmapper(numericCells(this, ".pvtVal"));
 			break;
 		case "rowheatmap":
-			for (let i = 0; i < numRows; i++) heatmapper(`.pvtVal.row${i}`);
+			groupByIndex(numericCells(this, ".pvtVal"), "row", numRows).forEach(heatmapper);
 			break;
-		case "colheatmap": for (let j = 0; j < numCols; j++) heatmapper(`.pvtVal.col${j}`);
+		case "colheatmap": groupByIndex(numericCells(this, ".pvtVal"), "col", numCols).forEach(heatmapper);
 	}
-	heatmapper(".pvtTotal.rowTotal");
-	heatmapper(".pvtTotal.colTotal");
+	heatmapper(numericCells(this, ".pvtTotal.rowTotal"));
+	heatmapper(numericCells(this, ".pvtTotal.colTotal"));
 	return this;
 };
 $.fn.barchart = function() {
 	const numRows = this.data("numrows");
-	const barcharter = (scope) => {
-		const values = [];
-		forEachCell(this, scope, (x) => values.push(x));
-		let max = Math.max(...values);
-		if (max < 0) max = 0;
+	const barcharter = (cells) => {
+		const { min, max: highest } = extent(cells.map((cell) => cell.x));
+		const max = highest < 0 ? 0 : highest;
 		let range = max;
-		const min = Math.min(...values);
 		if (min < 0) range = max - min;
 		const scaler = (x) => 100 * x / (1.4 * range);
-		forEachCell(this, scope, (value, elem) => {
+		for (const { x: value, el } of cells) {
 			let x = value;
-			const text = elem.text();
-			const wrapper = $("<div>").css({
-				position: "relative",
-				height: "55px"
-			});
 			let bgColor = "gray";
 			let bBase = 0;
 			if (min < 0) bBase = scaler(-min);
@@ -417,28 +496,39 @@ $.fn.barchart = function() {
 				bgColor = "darkred";
 				x = -x;
 			}
-			wrapper.append($("<div>").css({
+			const bar = document.createElement("div");
+			Object.assign(bar.style, {
 				position: "absolute",
 				bottom: bBase + "%",
-				left: 0,
-				right: 0,
+				left: "0",
+				right: "0",
 				height: scaler(x) + "%",
-				"background-color": bgColor
-			}));
-			wrapper.append($("<div>").text(text).css({
+				backgroundColor: bgColor
+			});
+			const label = document.createElement("div");
+			label.textContent = el.textContent;
+			Object.assign(label.style, {
 				position: "relative",
-				"padding-left": "5px",
-				"padding-right": "5px"
-			}));
-			elem.css({
-				padding: 0,
-				"padding-top": "5px",
-				"text-align": "center"
-			}).empty().append(wrapper);
-		});
+				paddingLeft: "5px",
+				paddingRight: "5px"
+			});
+			const wrapper = document.createElement("div");
+			Object.assign(wrapper.style, {
+				position: "relative",
+				height: "55px"
+			});
+			wrapper.append(bar, label);
+			Object.assign(el.style, {
+				padding: "0",
+				paddingTop: "5px",
+				textAlign: "center"
+			});
+			el.textContent = "";
+			el.appendChild(wrapper);
+		}
 	};
-	for (let i = 0; i < numRows; i++) barcharter(`.pvtVal.row${i}`);
-	barcharter(".pvtTotal.colTotal");
+	groupByIndex(numericCells(this, ".pvtVal"), "row", numRows).forEach(barcharter);
+	barcharter(numericCells(this, ".pvtTotal.colTotal"));
 	return this;
 };
 // src/table_renderer.ts
@@ -477,7 +567,7 @@ function pivotTableRenderer(pivotData, inputOpts) {
 	const { colAttrs, rowAttrs } = pivotData;
 	const rowKeys = pivotData.getRowKeys();
 	const colKeys = pivotData.getColKeys();
-	const getClickHandler = clickCallback ? (value, rowValues, colValues) => {
+	const getClickHandler = clickCallback ? (value, rowValues, colValues) => (e) => {
 		const filters = {};
 		colAttrs.forEach((attr, i) => {
 			if (colValues[i] != null) filters[attr] = colValues[i];
@@ -485,7 +575,7 @@ function pivotTableRenderer(pivotData, inputOpts) {
 		rowAttrs.forEach((attr, i) => {
 			if (rowValues[i] != null) filters[attr] = rowValues[i];
 		});
-		return (e) => clickCallback(e, value, filters, pivotData);
+		clickCallback(e, value, filters, pivotData);
 	} : null;
 	const createCell = (tag, className) => {
 		const cell = document.createElement(tag);
@@ -689,11 +779,11 @@ var PivotData = class PivotData {
 		_defineProperty(this, "colOrder", void 0);
 		_defineProperty(this, "derivedAttributes", void 0);
 		_defineProperty(this, "filter", void 0);
-		_defineProperty(this, "tree", {});
+		_defineProperty(this, "tree", dictionary());
 		_defineProperty(this, "rowKeys", []);
 		_defineProperty(this, "colKeys", []);
-		_defineProperty(this, "rowTotals", {});
-		_defineProperty(this, "colTotals", {});
+		_defineProperty(this, "rowTotals", dictionary());
+		_defineProperty(this, "colTotals", dictionary());
 		_defineProperty(this, "allTotal", void 0);
 		_defineProperty(this, "sorted", false);
 		_defineProperty(this, "arrSort", (attrs) => {
@@ -709,22 +799,28 @@ var PivotData = class PivotData {
 		_defineProperty(this, "sortKeys", () => {
 			if (this.sorted) return;
 			this.sorted = true;
-			const v = (r, c) => this.getAggregator(r, c).value();
+			const byTotal = (keys, totalOf, direction) => {
+				const totals = /* @__PURE__ */ new Map();
+				for (const key of keys) totals.set(key, totalOf(key));
+				keys.sort((a, b) => direction * naturalSort(totals.get(a), totals.get(b)));
+			};
+			const rowTotal = (key) => this.getAggregator(key, []).value();
+			const colTotal = (key) => this.getAggregator([], key).value();
 			switch (this.rowOrder) {
 				case "value_a_to_z":
-					this.rowKeys.sort((a, b) => naturalSort(v(a, []), v(b, [])));
+					byTotal(this.rowKeys, rowTotal, 1);
 					break;
 				case "value_z_to_a":
-					this.rowKeys.sort((a, b) => -naturalSort(v(a, []), v(b, [])));
+					byTotal(this.rowKeys, rowTotal, -1);
 					break;
 				default: this.rowKeys.sort(this.arrSort(this.rowAttrs));
 			}
 			switch (this.colOrder) {
 				case "value_a_to_z":
-					this.colKeys.sort((a, b) => naturalSort(v([], a), v([], b)));
+					byTotal(this.colKeys, colTotal, 1);
 					break;
 				case "value_z_to_a":
-					this.colKeys.sort((a, b) => -naturalSort(v([], a), v([], b)));
+					byTotal(this.colKeys, colTotal, -1);
 					break;
 				default: this.colKeys.sort(this.arrSort(this.colAttrs));
 			}
@@ -850,7 +946,7 @@ var PivotData = class PivotData {
 			this.colTotals[flatColKey].push(record);
 		}
 		if (colKey.length !== 0 && rowKey.length !== 0) {
-			if (!this.tree[flatRowKey]) this.tree[flatRowKey] = {};
+			if (!this.tree[flatRowKey]) this.tree[flatRowKey] = dictionary();
 			if (!this.tree[flatRowKey][flatColKey]) this.tree[flatRowKey][flatColKey] = this.aggregator(this, rowKey, colKey);
 			this.tree[flatRowKey][flatColKey].push(record);
 		}
@@ -1399,12 +1495,14 @@ function createAttribute(attr, index, ctx) {
 			});
 		}
 		const checkContainer = $("<div>").addClass("pvtCheckContainer").appendTo(valueList);
+		const included = opts.inclusions[attr] ? new Set(opts.inclusions[attr]) : null;
+		const excluded = opts.exclusions[attr] ? new Set(opts.exclusions[attr]) : null;
 		for (const value of values.sort(getSort(opts.sorters, attr))) {
 			const valueCount = attrValues[attr][value];
 			const filterItem = $("<label>");
 			let filterItemExcluded = false;
-			if (opts.inclusions[attr]) filterItemExcluded = !opts.inclusions[attr].includes(value);
-			else if (opts.exclusions[attr]) filterItemExcluded = opts.exclusions[attr].includes(value);
+			if (included) filterItemExcluded = !included.has(value);
+			else if (excluded) filterItemExcluded = excluded.has(value);
 			hasExcludedItem || (hasExcludedItem = filterItemExcluded);
 			$("<input>").attr("type", "checkbox").addClass("pvtFilter").prop("checked", !filterItemExcluded).data("filter", [attr, value]).appendTo(filterItem).on("change", function() {
 				$(this).toggleClass("changed");
@@ -1568,14 +1666,14 @@ function pivotUI(el, input, inputOpts, overwrite = false, locale = "en") {
 	} else opts = existingOpts;
 	try {
 		var _rowTotals$text;
-		const attrValues = {};
+		const attrValues = dictionary();
 		const materializedInput = [];
 		let recordsProcessed = 0;
 		PivotData.forEachRecord(input, opts.derivedAttributes, (record) => {
 			if (!opts.filter(record)) return;
 			materializedInput.push(record);
 			for (const attr of Object.keys(record)) if (attrValues[attr] == null) {
-				attrValues[attr] = {};
+				attrValues[attr] = dictionary();
 				if (recordsProcessed > 0) attrValues[attr]["null"] = recordsProcessed;
 			}
 			for (const attr in attrValues) {
@@ -1706,7 +1804,7 @@ function pivotUI(el, input, inputOpts, overwrite = false, locale = "en") {
 		const refreshDelayed = () => {
 			var _opts$aggregators$agg, _rowTotals$text5, _opts$onRefresh;
 			const subopts = {
-				derivedAttributes: opts.derivedAttributes,
+				derivedAttributes: {},
 				localeStrings: opts.localeStrings,
 				rendererOptions: opts.rendererOptions,
 				sorters: opts.sorters,
@@ -1761,12 +1859,12 @@ function pivotUI(el, input, inputOpts, overwrite = false, locale = "en") {
 				if (exclusions[attr] != null) ((_inclusions$attr = inclusions[attr]) !== null && _inclusions$attr !== void 0 ? _inclusions$attr : inclusions[attr] = []).push(value);
 			});
 			const expressionTests = [...expressions].map(([attr, { test }]) => [attr, test]);
+			const excluded = Object.keys(exclusions).filter((attr) => !expressions.has(attr)).map((attr) => [attr, new Set(exclusions[attr])]);
 			subopts.filter = (record) => {
 				if (!opts.filter(record)) return false;
-				for (const k in exclusions) {
-					var _record$k;
-					if (expressions.has(k)) continue;
-					if (exclusions[k].includes("" + ((_record$k = record[k]) !== null && _record$k !== void 0 ? _record$k : "null"))) return false;
+				for (const [attr, values] of excluded) {
+					var _record$attr2;
+					if (values.has("" + ((_record$attr2 = record[attr]) !== null && _record$attr2 !== void 0 ? _record$attr2 : "null"))) return false;
 				}
 				for (const [attr, test] of expressionTests) if (!test(record[attr])) return false;
 				return true;

@@ -59,8 +59,10 @@ export function pivotTableRenderer(
   const rowKeys = pivotData.getRowKeys();
   const colKeys = pivotData.getColKeys();
 
+  // The attributes of a cell are worked out when it is clicked, not for every cell of the table.
+  // A handler on each cell, not one on the table, so that the cell is the event's currentTarget as before.
   const getClickHandler = clickCallback
-    ? (value: Value, rowValues: Key, colValues: Key) => {
+    ? (value: Value, rowValues: Key, colValues: Key) => (e: MouseEvent) => {
         const filters: Record<string, Value> = {};
         colAttrs.forEach((attr, i) => {
           if (colValues[i] != null) filters[attr] = colValues[i];
@@ -68,7 +70,7 @@ export function pivotTableRenderer(
         rowAttrs.forEach((attr, i) => {
           if (rowValues[i] != null) filters[attr] = rowValues[i];
         });
-        return (e: MouseEvent) => clickCallback(e, value, filters, pivotData);
+        clickCallback(e, value, filters, pivotData);
       }
     : null;
 

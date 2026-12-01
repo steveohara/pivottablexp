@@ -1,4 +1,9 @@
 import type { Formatter, Sorter, Sorters, Value } from "./types";
+/**
+ * An empty object for looking things up by text that comes from the data. It has no prototype, so a value
+ * called "constructor" or "toString" is not mistaken for one of the properties that every object has.
+ */
+export declare function dictionary<T>(): Record<string, T>;
 export declare function addSeparators(nStr: Value, thousandsSep: string, decimalSep: string): string;
 export interface NumberFormatOptions {
     digitsAfterDecimal?: number;

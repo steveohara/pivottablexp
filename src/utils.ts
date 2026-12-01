@@ -1,6 +1,14 @@
 import $ from "jquery";
 import type { Formatter, Sorter, Sorters, Value } from "./types";
 
+/**
+ * An empty object for looking things up by text that comes from the data. It has no prototype, so a value
+ * called "constructor" or "toString" is not mistaken for one of the properties that every object has.
+ */
+export function dictionary<T>(): Record<string, T> {
+  return Object.create(null) as Record<string, T>;
+}
+
 export function addSeparators(nStr: Value, thousandsSep: string, decimalSep: string): string {
   nStr += "";
   const x = nStr.split(".");
@@ -54,9 +62,18 @@ export const usFmtPct = numberFormat({
   suffix: "%",
 });
 
-const rx = /(\d+)|(\D+)/g;
 const rd = /\d/;
 const rz = /^0/;
+
+const isDigit = (code: number) => code >= 48 && code <= 57;
+
+/** Where the run of digits, or the run of other characters, that begins at i ends */
+function chunkEnd(text: string, i: number): number {
+  const digits = isDigit(text.charCodeAt(i));
+  let end = i + 1;
+  while (end < text.length && isDigit(text.charCodeAt(end)) === digits) end++;
+  return end;
+}
 
 export const naturalSort: Sorter = (as, bs) => {
   // nulls first
@@ -88,28 +105,49 @@ export const naturalSort: Sorter = (as, bs) => {
   if (a === b) return 0;
   if (!rd.test(a) || !rd.test(b)) return a > b ? 1 : -1;
 
-  // special treatment for strings containing digits:
-  // create digits vs non-digit chunks and iterate through
-  const aChunks = a.match(rx) as string[];
-  const bChunks = b.match(rx) as string[];
-  while (aChunks.length && bChunks.length) {
-    const a1 = aChunks.shift() as string;
-    const b1 = bChunks.shift() as string;
-    if (a1 !== b1) {
-      if (rd.test(a1) && rd.test(b1)) {
-        // both are digit chunks
-        return Number(a1.replace(rz, ".0")) - Number(b1.replace(rz, ".0"));
+  // special treatment for strings containing digits: compare them chunk by chunk, a chunk being a run of
+  // digits or a run of anything else. The text is walked in place, as this is called for every comparison
+  // of a sort, and cutting it into arrays of pieces each time is what used to make it slow.
+  let i = 0;
+  let j = 0;
+  while (i < a.length && j < b.length) {
+    const iEnd = chunkEnd(a, i);
+    const jEnd = chunkEnd(b, j);
+    if (iEnd - i === jEnd - j) {
+      let same = true;
+      for (let k = 0; same && k < iEnd - i; k++) same = a.charCodeAt(i + k) === b.charCodeAt(j + k);
+      if (same) {
+        i = iEnd;
+        j = jEnd;
+        continue;
       }
-      return a1 > b1 ? 1 : -1;
     }
+    const a1 = a.slice(i, iEnd);
+    const b1 = b.slice(j, jEnd);
+    if (isDigit(a1.charCodeAt(0)) && isDigit(b1.charCodeAt(0))) {
+      // both are digit chunks
+      return Number(a1.replace(rz, ".0")) - Number(b1.replace(rz, ".0"));
+    }
+    return a1 > b1 ? 1 : -1;
   }
-  return aChunks.length - bChunks.length;
+  // one of them has run out of chunks: the one with more left comes later
+  let aLeft = 0;
+  while (i < a.length) {
+    i = chunkEnd(a, i);
+    aLeft++;
+  }
+  let bLeft = 0;
+  while (j < b.length) {
+    j = chunkEnd(b, j);
+    bLeft++;
+  }
+  return aLeft - bLeft;
 };
 
 /** A sorter that puts the given values first, in the given order, and everything else after them */
 export function sortAs(order: Value[]): Sorter {
-  const mapping: Record<string, number> = {};
-  const lowerMapping: Record<string, number> = {}; // sort lowercased keys similarly
+  const mapping = dictionary<number>();
+  const lowerMapping = dictionary<number>(); // sort lowercased keys similarly
   order.forEach((x, i) => {
     mapping[x] = i;
     if (typeof x === "string") lowerMapping[x.toLowerCase()] = i;
