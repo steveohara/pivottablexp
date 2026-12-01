@@ -189,7 +189,7 @@ function pivotViewer(el: JQuery, input: PivotInput, inputOpts: PivotViewerOption
     sortAttributes: true,
     autoSortUnusedAttrs: true,
     unusedAttrsVertical: false,
-    menuLimit: 1500,
+    menuLimit: 2000,
     ...opts.pivotUI,
     // state saved by the viewer is applied on top of this by pivotUI
     ...(opts.state ?? readEmbeddedState()),

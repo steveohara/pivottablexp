@@ -45,7 +45,7 @@ PivotTableXP's basic function is to enable data exploration and analysis by turn
 
 ![image](images/animation.gif)
 
-The animation above is based on the [Canadian Parliament 2012 dataset example](https://pivottable.js.org/examples/fully_loaded.html).
+The animation above is based on the [Canadian Parliament 2012 dataset example](examples/fully_loaded.html).
 
 ## Where are the demos/examples?
 
@@ -101,11 +101,11 @@ The upstream project hosts more demos. They run the original library, not PivotT
 
 ## How do I use the UI?
 
-PivotTable.js implements a pivot table drag'n'drop UI similar to that found in popular spreadsheet programs. You can drag attributes into/out of the row/column areas, and specify rendering, aggregation and filtering options. There is a [step-by-step tutorial](https://github.com/nicolaskruchten/pivottable/wiki/UI-Tutorial) in the wiki.
+PivotTableXP implements a pivot table drag'n'drop UI similar to that found in popular spreadsheet programs. You can drag attributes into/out of the row/column areas, and specify rendering, aggregation and filtering options. There is a [step-by-step tutorial](https://github.com/nicolaskruchten/pivottable/wiki/UI-Tutorial) in the wiki.
 
 ## How do I load the code?
 
-PivotTable.js implements the [Universal Module Definition (UMD)](https://github.com/umdjs/umd) pattern and so should be compatible with most approaches to script loading and dependency management: direct script loading, or [RequireJS](http://requirejs.org/), [Browserify](http://browserify.org/) and similar. The core also ships as an ES module.
+PivotTableXP implements the [Universal Module Definition (UMD)](https://github.com/umdjs/umd) pattern and so should be compatible with most approaches to script loading and dependency management: direct script loading, or [RequireJS](http://requirejs.org/), [Browserify](http://browserify.org/) and similar. The core also ships as an ES module.
 
 Because PivotTableXP is not on npm, Bower or a CDN, you get the files in one of these ways:
 
@@ -119,11 +119,11 @@ If you are loading the scripts directly (as in the [examples](examples)), you ne
     1. jQuery in all cases
     2. jQueryUI for the interactive `pivotUI()` function (see below)
     3. D3.js (version 3), C3.js, Plotly and/or Google Charts if you use [charting plugins](https://github.com/nicolaskruchten/pivottable/wiki/Optional-Extra-Renderers)
-2. load the PivotTable.js files:
+2. load the PivotTableXP files:
     1. `pivottablexp.min.js` and `pivottablexp.css`
     2. any plugins you wish to use
 
-The dependencies can be loaded from your own project or from a CDN such as [CDNJS](https://cdnjs.com/) (the [examples](examples) do this). The PivotTable.js files are always loaded locally, from wherever you put them.
+The dependencies can be loaded from your own project or from a CDN such as [CDNJS](https://cdnjs.com/) (the [examples](examples) do this). The PivotTableXP files are always loaded locally, from wherever you put them.
 
 Each file in `dist` has a minified version (`.min.js`, `.min.css`) and a source map. The files are:
 
@@ -142,7 +142,7 @@ Using the ES module from a bundler looks like this. Importing it adds `pivot()` 
 
 ```javascript
 import $ from "jquery";
-import "pivottable";
+import "pivottablexp";
 ```
 
 ## The modern look
@@ -194,11 +194,11 @@ It never styles anything that is not a PivotTable element. The only rules outsid
 
 ## How do I use the code?
 
-There are two main functions provided by PivotTable.js: `pivot()` and `pivotUI()`, both implemented as jQuery plugins, as well as a bunch of helpers and templates.
+There are two main functions provided by PivotTableXP: `pivot()` and `pivotUI()`, both implemented as jQuery plugins, as well as a bunch of helpers and templates.
 
 ### `pivot()`
 
-Once you've loaded jQuery and pivottablexp.js, this code ([demo](http://nicolaskruchten.github.io/pivottable/examples/simple.html)):
+Once you've loaded jQuery and pivottablexp.js, this code ([demo](examples/simple.html)):
 
 ```javascript
 $("#output").pivot(
@@ -219,7 +219,7 @@ appends this table to `$("#output")` (the default, *overridable* behaviour is to
 
 ### `pivotUI()`
 
-A slight change to the code (calling `pivotUI()` instead of `pivot()` ) yields the same table with a drag'n'drop UI around it, so long as you've imported jQueryUI ([demo](http://nicolaskruchten.github.io/pivottable/examples/simple_ui.html)):
+A slight change to the code (calling `pivotUI()` instead of `pivot()` ) yields the same table with a drag'n'drop UI around it, so long as you've imported jQueryUI ([demo](examples/simple_ui.html)):
 
 ```javascript
 $("#output").pivotUI(

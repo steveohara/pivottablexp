@@ -7,4 +7,5 @@ package-lock.json
 index.html
 *.md
 tmp.html
+new_tmp.html
 composer.json
