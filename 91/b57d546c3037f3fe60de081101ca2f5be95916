@@ -1,0 +1,112 @@
+.run/serve.run.xml
+  h_32373f709924d7 2
+README.md
+  h_32373f709924d7 164,277,391,397-398,400
+composer.json
+  h_32373f709924d7 23-25
+dist/pivottablexp.js
+  h_32373f709924d7 1717,1771-1777,1784-1790,1792-1821,1828,1831,1836-1838,1840,1845-1855
+dist/pivottablexp.js.map
+  h_32373f709924d7 1
+dist/pivottablexp.min.js
+  h_32373f709924d7 1
+dist/pivottablexp.min.js.map
+  h_32373f709924d7 1
+dist/pivottablexp.mjs
+  h_32373f709924d7 1690,1744-1750,1757-1763,1765-1794,1801,1804,1809-1811,1813,1818-1828
+dist/pivottablexp.mjs.map
+  h_32373f709924d7 1
+dist/pivottablexp.modern.css
+  h_32373f709924d7 87-89,91-100,106-111,117-155,171,194,223,225,231-248,255,268,296-297,342-344,361-365,367-371,373-374,377-379,382-386,388-394,403,764,769
+dist/pivottablexp.modern.min.css
+  h_32373f709924d7 1
+dist/types/aggregators.d.ts
+  h_32373f709924d7 1-24
+dist/types/c3_renderers.d.ts
+  h_32373f709924d7 1
+dist/types/d3_renderers.d.ts
+  h_32373f709924d7 1
+dist/types/derivers.d.ts
+  h_32373f709924d7 1-11
+dist/types/export_renderers.d.ts
+  h_32373f709924d7 1
+dist/types/expression.d.ts
+  h_32373f709924d7 1-17
+dist/types/gchart_renderers.d.ts
+  h_32373f709924d7 1
+dist/types/locales.d.ts
+  h_32373f709924d7 1-4
+dist/types/locales/cs.d.ts
+  h_32373f709924d7 1
+dist/types/locales/da.d.ts
+  h_32373f709924d7 1
+dist/types/locales/de.d.ts
+  h_32373f709924d7 1
+dist/types/locales/es.d.ts
+  h_32373f709924d7 1
+dist/types/locales/fr.d.ts
+  h_32373f709924d7 1
+dist/types/locales/it.d.ts
+  h_32373f709924d7 1
+dist/types/locales/jp.d.ts
+  h_32373f709924d7 1
+dist/types/locales/nl.d.ts
+  h_32373f709924d7 1
+dist/types/locales/pl.d.ts
+  h_32373f709924d7 1
+dist/types/locales/pt.d.ts
+  h_32373f709924d7 1
+dist/types/locales/ru.d.ts
+  h_32373f709924d7 1
+dist/types/locales/sq.d.ts
+  h_32373f709924d7 1
+dist/types/locales/tr.d.ts
+  h_32373f709924d7 1
+dist/types/locales/zh.d.ts
+  h_32373f709924d7 1
+dist/types/pivot.d.ts
+  h_32373f709924d7 1-11
+dist/types/pivotdata.d.ts
+  h_32373f709924d7 1-39
+dist/types/plotly_renderers.d.ts
+  h_32373f709924d7 1
+dist/types/postprocess.d.ts
+  h_32373f709924d7 1-5
+dist/types/renderers.d.ts
+  h_32373f709924d7 1-4
+dist/types/state.d.ts
+  h_32373f709924d7 1-6
+dist/types/table_renderer.d.ts
+  h_32373f709924d7 1-13
+dist/types/types.d.ts
+  h_32373f709924d7 1-192
+dist/types/ui.d.ts
+  h_32373f709924d7 1
+dist/types/utils.d.ts
+  h_32373f709924d7 1-26
+dist/types/viewer.d.ts
+  h_32373f709924d7 1-30
+examples/expressions.html
+  h_32373f709924d7 33
+package.json
+  h_32373f709924d7 61-62
+src/css/pivottablexp.modern.css
+  h_32373f709924d7 87-89,91-100,106-111,117-155,171,194,223,225,231-248,255,268,296-297,342-344,361-365,367-371,373-374,377-379,382-386,388-394,403,764,769
+src/ui.ts
+  h_32373f709924d7 551,642-644,646-653,655,664-668,670-679,681-718,724,726,729,731-733,735-763
+tests/pivot.spec.ts
+  h_32373f709924d7 41-54
+tests/totals-filter.spec.ts
+  h_32373f709924d7 8-9,42-43,45-51,72-73,75,77-78,88-89,94-95,97-104,115-116,246,248,250,252-254,256-265,268,271,273,276-277,287-321,323,325,327,329,332-333,337,339,342-408
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "91b57d546c3037f3fe60de081101ca2f5be95916",
+  "prompts": {},
+  "humans": {
+    "h_32373f709924d7": {
+      "author": "Steve O'Hara <sohara@pivotal-solutions.co.uk>"
+    }
+  }
+}
