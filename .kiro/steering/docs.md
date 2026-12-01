@@ -28,6 +28,8 @@ The examples are a static site for GitHub Pages. The README ("Adding or changing
   `assets/site.css` styles it. Do not copy those into a page. `viewer.html` is the one standalone page (it saves copies of itself).
 - The site is published by the `pages` job in `.github/workflows/ci.yml`, and it publishes only `index.html`, `examples/` and `dist/`.
   A page must not load anything from outside those (a test checks it), so put a new asset under `examples/assets/`.
+- Every page (the landing page, the gallery and each example) carries the site icon as an embedded `<link rel="icon">` in its `<head>`, written
+  by `node scripts/examples-site.mjs favicon` from `examples/assets/favicon.svg`. Run it after adding a page. `tests/examples-site.spec.ts` checks it.
 - Every link and asset in the site is relative, so it works under `/<repository>/` on GitHub Pages. Never write an absolute path
   such as `/dist/pivottablexp.js`.
 - Load jQuery and the chart libraries from the CDN versions the other pages use. No analytics or other tracking, ever.

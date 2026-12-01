@@ -55,7 +55,18 @@
 			filterResults: "Возможные значения",
 			totals: "Всего",
 			vs: "на",
-			by: "с"
+			by: "с",
+			tipSelectAll: "Отметить все показанные значения",
+			tipSelectNone: "Снять отметку со всех показанных значений",
+			tipApply: "Применить фильтр и закрыть",
+			tipCancel: "Отменить изменения и закрыть",
+			tipRows: "Строки",
+			tipColumns: "Столбцы",
+			tipOrderByName: "сортировка по названию, от А до Я",
+			tipOrderByTotalUp: "сортировка по итогу, по возрастанию",
+			tipOrderByTotalDown: "сортировка по итогу, по убыванию",
+			tipOrderChange: "Нажмите, чтобы изменить порядок",
+			tipToggleControls: "Показать/скрыть элементы управления"
 		},
 		aggregators: {
 			"Кол-во": tpl.count(frFmtInt),

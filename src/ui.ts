@@ -1,4 +1,5 @@
 import $ from "jquery";
+import { parseExpression, type ValuePredicate } from "./expression";
 import { locales } from "./locales";
 import { PivotData } from "./pivotdata";
 import { loadState, saveState } from "./state";
@@ -21,10 +22,18 @@ type ResolvedOptions = Required<Omit<PivotUIOptions, "localeStrings">> & {
 /** How many times each value of each attribute occurs in the data */
 type AttrValues = Record<string, Record<string, number>>;
 
+/** The filter expression applied to an attribute: what was typed, and the test it makes */
+interface AppliedExpression {
+  text: string;
+  test: ValuePredicate;
+}
+
 /** What the filter boxes of the attributes need to know about their surroundings */
 interface FilterBoxContext {
   opts: ResolvedOptions;
   attrValues: AttrValues;
+  /** The expressions in force, by attribute. A filter box changes its own entry. */
+  expressions: Map<string, AppliedExpression>;
   refresh: () => void;
 }
 
@@ -73,15 +82,41 @@ function buildSearchPredicate(search: string, sorter: (a: Value, b: Value) => nu
   return (v: string) => v.toLowerCase().indexOf(search) !== -1;
 }
 
-/** A filter box that is open. Escape cancels the newest one. */
+/**
+ * Reads the "expressions" option. What cannot be used (not text, an attribute the data does not have,
+ * an expression that does not parse) is reported to the console and left out, so a bad stored
+ * state never stops the table from showing.
+ */
+function readExpressions(opts: ResolvedOptions, attrValues: AttrValues) {
+  const applied = new Map<string, AppliedExpression>();
+  const given: unknown = opts.expressions;
+  if (given == null || typeof given !== "object") return applied;
+  for (const [attr, text] of Object.entries(given)) {
+    if (typeof text !== "string" || text.trim() === "") continue;
+    if (!Object.prototype.hasOwnProperty.call(attrValues, attr)) continue;
+    try {
+      const test = parseExpression(text, getSort(opts.sorters, attr));
+      if (test) applied.set(attr, { text: text.trim(), test });
+    } catch (e) {
+      console.error(`Ignoring the filter expression of "${attr}": ${(e as Error).message}`);
+    }
+  }
+  return applied;
+}
+
+/** A filter box that is open. Escape cancels the newest one, and a click outside cancels them all. */
 interface OpenBox {
   cancel: () => void;
+  /** Cancels because the person clicked elsewhere, so the focus is left where the click put it */
+  dismiss: () => void;
+  /** Whether a click on this element is a click on the box (or on the arrow that opened it) */
+  owns: (target: Node) => boolean;
   /** false once the interface it belonged to has been replaced */
   isAttached: () => boolean;
 }
 
 const openBoxes: OpenBox[] = [];
-let listeningForEscape = false;
+let listeningForDismissal = false;
 
 const isEscape = (e: { key?: string; keyCode?: number }) =>
   e.key === "Escape" || e.key === "Esc" || e.keyCode === 27;
@@ -89,23 +124,69 @@ const isEnter = (e: { key?: string; keyCode?: number }) => e.key === "Enter" || 
 const isActivation = (e: { key?: string; keyCode?: number }) =>
   isEnter(e) || e.key === " " || e.key === "Spacebar" || e.keyCode === 32;
 
-/** One listener for the whole page: it works wherever the focus is, and closes the newest box first */
-function listenForEscape(): void {
-  if (listeningForEscape || typeof document === "undefined") return;
-  listeningForEscape = true;
+/**
+ * Two listeners for the whole page, so that they work wherever the focus or the pointer is. Escape
+ * closes the newest box first. A press outside every open box (and the arrows that opened them)
+ * closes them all, undoing what was not applied, as Escape does.
+ */
+function listenForDismissal(): void {
+  if (listeningForDismissal || typeof document === "undefined") return;
+  listeningForDismissal = true;
+  const forgetReplaced = () => {
+    for (let i = openBoxes.length - 1; i >= 0; i--) {
+      if (!openBoxes[i].isAttached()) openBoxes.splice(i, 1);
+    }
+  };
   document.addEventListener("keydown", (e) => {
-    while (openBoxes.length && !openBoxes[openBoxes.length - 1].isAttached()) openBoxes.pop();
+    forgetReplaced();
     if (!openBoxes.length || e.defaultPrevented || !isEscape(e)) return;
     e.preventDefault();
     openBoxes[openBoxes.length - 1].cancel();
   });
+  // pointerdown covers a mouse, a pen and a finger, and the capture phase means a page that stops
+  // the event from travelling cannot leave a box open
+  document.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (e.button > 0) return; // a right or middle click is not a way of leaving the box
+      forgetReplaced();
+      const target = e.target instanceof Node ? e.target : null;
+      for (const box of [...openBoxes]) {
+        if (!target || !box.owns(target)) box.dismiss();
+      }
+    },
+    true,
+  );
+}
+
+/**
+ * Where to put an absolutely positioned box so that it sits just below and right of the trigger.
+ * `trigger.position()` is not used: browsers count a static table cell as the offset parent of the
+ * trigger, so it measures from the cell, while the box is placed from its own positioned ancestor
+ * (usually the page). Both ends are measured on the page instead.
+ */
+function boxPosition(box: JQuery, trigger: JQuery, gap = 10): { left: number; top: number } {
+  const at = trigger.offset() ?? { left: 0, top: 0 };
+  const parent = box.offsetParent();
+  let originLeft = 0;
+  let originTop = 0;
+  // the page itself (html) is the containing block when nothing is positioned
+  if (!parent.is("html")) {
+    const parentAt = parent.offset() ?? { left: 0, top: 0 };
+    // absolute positions start inside the border of the containing block, and move with its scroll
+    originLeft = parentAt.left + (parseFloat(parent.css("border-left-width")) || 0);
+    originTop = parentAt.top + (parseFloat(parent.css("border-top-width")) || 0);
+    originLeft -= parent.scrollLeft() ?? 0;
+    originTop -= parent.scrollTop() ?? 0;
+  }
+  return { left: at.left - originLeft + gap, top: at.top - originTop + gap };
 }
 
 /** Creates the draggable item of an attribute, and its (hidden) filter box */
 function createAttribute(attr: string, index: number, ctx: FilterBoxContext) {
-  const { opts, attrValues, refresh } = ctx;
+  const { opts, attrValues, expressions, refresh } = ctx;
   const values = Object.keys(attrValues[attr]);
-  let hasExcludedItem = false;
+  let hasExcludedItem = expressions.has(attr);
   const valueList = $("<div>").addClass("pvtFilterBox").hide();
 
   valueList.append(
@@ -139,19 +220,26 @@ function createAttribute(attr: string, index: number, ctx: FilterBoxContext) {
       controls.append($("<br>"));
       $("<button>", { type: "button" })
         .appendTo(controls)
+        .addClass("pvtSelectionButton")
+        .attr("title", opts.localeStrings.tipSelectAll)
         .html(opts.localeStrings.selectAll)
         .on("click", () => {
           valueList
-            .find("input:visible:not(:checked)")
+            .find("input.pvtFilter:visible:not(:checked)")
             .prop("checked", true)
             .toggleClass("changed");
           return false;
         });
       $("<button>", { type: "button" })
         .appendTo(controls)
+        .addClass("pvtSelectionButton")
+        .attr("title", opts.localeStrings.tipSelectNone)
         .html(opts.localeStrings.selectNone)
         .on("click", () => {
-          valueList.find("input:visible:checked").prop("checked", false).toggleClass("changed");
+          valueList
+            .find("input.pvtFilter:visible:checked")
+            .prop("checked", false)
+            .toggleClass("changed");
           return false;
         });
     }
@@ -187,6 +275,43 @@ function createAttribute(attr: string, index: number, ctx: FilterBoxContext) {
     }
   }
 
+  // the expression box: a filter that works on the values themselves, so it also covers an attribute
+  // that has too many values to list. While it is there the ticked values are not used.
+  const expressionInput = $("<input>", { type: "text" })
+    .addClass("pvtExpression")
+    .attr({
+      placeholder: opts.localeStrings.expressionPlaceholder,
+      autocomplete: "off",
+      spellcheck: "false",
+    })
+    .val(expressions.get(attr)?.text ?? "");
+  const expressionError = $("<div>").addClass("pvtExpressionError").attr("role", "alert");
+  $("<div>")
+    .addClass("pvtExpressionBox")
+    .append(
+      $("<label>").append(
+        $("<span>").addClass("pvtExpressionLabel").text(opts.localeStrings.expression),
+        expressionInput,
+      ),
+      expressionError,
+    )
+    .appendTo(valueList);
+  // a reader of the page hears the attribute along with the label
+  expressionInput.attr("aria-label", `${opts.localeStrings.expression}: ${attr}`);
+  // while there is an expression, it decides, so the ticks, the search and Select All / None are
+  // switched off. The ticks are kept (and saved) and count again when the expression is cleared.
+  const syncSelection = () => {
+    const off = String(expressionInput.val()).trim() !== "";
+    valueList.find("input.pvtFilter, input.pvtSearch, .pvtSelectionButton").prop("disabled", off);
+    valueList.toggleClass("pvtSelectionOff", off);
+  };
+  expressionInput.on("input", () => {
+    expressionError.text("");
+    expressionInput.removeAttr("aria-invalid");
+    syncSelection();
+  });
+  syncSelection();
+
   const attrElem = $("<li>").addClass(`axis_${index}`);
 
   const trigger = $("<span>")
@@ -197,21 +322,25 @@ function createAttribute(attr: string, index: number, ctx: FilterBoxContext) {
       "aria-haspopup": "dialog",
       "aria-expanded": "false",
       "aria-label": `${opts.localeStrings.filterResults}: ${attr}`,
+      title: `${opts.localeStrings.filterResults}: ${attr}`,
     })
     .html(" &#x25BE;");
   valueList.attr({ role: "dialog", "aria-label": attr, tabindex: "-1" });
 
   const entry: OpenBox = {
     cancel: () => cancelBox(),
+    dismiss: () => cancelBox(false),
+    owns: (target) => valueList[0].contains(target) || trigger[0].contains(target),
     isAttached: () => $.contains(document.documentElement, valueList[0]),
   };
 
-  const closeBox = () => {
+  const closeBox = (restoreFocus = true) => {
     // give the focus back to the arrow, but only if the person was in the box
-    const hadFocus = valueList[0].contains(document.activeElement);
+    const hadFocus = restoreFocus && valueList[0].contains(document.activeElement);
     if (
+      expressions.has(attr) ||
       valueList.find("[type='checkbox']").length >
-      valueList.find("[type='checkbox']:checked").length
+        valueList.find("[type='checkbox']:checked").length
     ) {
       attrElem.addClass("pvtFilteredAttribute");
     } else {
@@ -219,6 +348,11 @@ function createAttribute(attr: string, index: number, ctx: FilterBoxContext) {
     }
     valueList.find(".pvtSearch").val("");
     valueList.find(".pvtCheckContainer p").show();
+    // what was typed and not applied is dropped
+    expressionInput.val(expressions.get(attr)?.text ?? "");
+    syncSelection();
+    expressionError.text("");
+    expressionInput.removeAttr("aria-invalid");
     valueList.hide();
     trigger.attr("aria-expanded", "false");
     const at = openBoxes.indexOf(entry);
@@ -227,48 +361,64 @@ function createAttribute(attr: string, index: number, ctx: FilterBoxContext) {
   };
 
   const applyBox = () => {
-    if (valueList.find(".changed").removeClass("changed").length) refresh();
+    const typed = String(expressionInput.val()).trim();
+    let test: ValuePredicate | null;
+    try {
+      test = parseExpression(typed, getSort(opts.sorters, attr));
+    } catch (e) {
+      // stay open, say what is wrong, and put the cursor back in the box
+      expressionError.text((e as Error).message);
+      expressionInput.attr("aria-invalid", "true")[0].focus();
+      return;
+    }
+    const expressionChanged = typed !== (expressions.get(attr)?.text ?? "");
+    if (test) expressions.set(attr, { text: typed, test });
+    else expressions.delete(attr);
+    const selectionChanged = valueList.find(".changed").removeClass("changed").length > 0;
+    if (selectionChanged || expressionChanged) refresh();
     closeBox();
   };
 
-  const cancelBox = () => {
+  const cancelBox = (restoreFocus = true) => {
     valueList.find(".changed:checked").removeClass("changed").prop("checked", false);
     valueList.find(".changed:not(:checked)").removeClass("changed").prop("checked", true);
-    closeBox();
+    closeBox(restoreFocus);
   };
 
   const finalButtons = $("<p>").appendTo(valueList);
 
-  if (values.length <= opts.menuLimit) {
-    $("<button>", { type: "button" })
-      .text(opts.localeStrings.apply)
-      .appendTo(finalButtons)
-      .on("click", applyBox);
-  }
+  $("<button>", { type: "button" })
+    .text(opts.localeStrings.apply)
+    .attr("title", opts.localeStrings.tipApply)
+    .appendTo(finalButtons)
+    .on("click", applyBox);
 
   $("<button>", { type: "button" })
     .text(opts.localeStrings.cancel)
+    .attr("title", opts.localeStrings.tipCancel)
     .appendTo(finalButtons)
-    .on("click", cancelBox);
+    .on("click", () => cancelBox());
 
   // Enter applies, from the search box or a checkbox. On a button it presses that button, as usual.
   valueList.on("keydown", (e) => {
-    if (!isEnter(e) || values.length > opts.menuLimit || $(e.target).is("button, textarea, select"))
-      return;
+    if (!isEnter(e) || $(e.target).is("button, textarea, select")) return;
     e.preventDefault();
     applyBox();
   });
 
   const openBox = (fromKeyboard: boolean) => {
-    const { left, top } = trigger.position();
-    valueList.css({ left: left + 10, top: top + 10 }).show();
+    // shown first: a hidden element has no offset parent to measure from
+    valueList.show().css(boxPosition(valueList, trigger));
     trigger.attr("aria-expanded", "true");
     if (openBoxes.indexOf(entry) === -1) openBoxes.push(entry);
-    listenForEscape();
+    listenForDismissal();
     // with the keyboard the focus goes to the first control; with a pointer it goes to the box itself,
     // so Escape works without a touch screen's on-screen keyboard opening
     const first = fromKeyboard
-      ? valueList.find("input.pvtSearch, input.pvtFilter, button").first()
+      ? valueList
+          .find("input.pvtSearch, input.pvtFilter, input.pvtExpression, button")
+          .filter(":enabled")
+          .first()
       : valueList;
     first[0]?.focus();
   };
@@ -324,6 +474,7 @@ function pivotUI(
     showUI: true,
     filter: () => true,
     sorters: {},
+    expressions: {},
   };
 
   const localeStrings = $.extend(true, {}, locales.en.localeStrings, locales[locale].localeStrings);
@@ -368,6 +519,8 @@ function pivotUI(
       recordsProcessed++;
     });
 
+    const expressions = readExpressions(opts, attrValues);
+
     // start building the output
     const uiTable = $("<table>", { class: "pvtUi" }).attr("cellpadding", 5);
 
@@ -410,6 +563,7 @@ function pivotUI(
       const { attrElem, valueList } = createAttribute(attr, i, {
         opts,
         attrValues,
+        expressions,
         refresh: () => refresh(),
       });
       unused.append(attrElem).append(valueList);
@@ -425,19 +579,42 @@ function pivotUI(
       aggregator.append($("<option>").val(x).html(x));
     }
 
-    const orderArrow = (className: string, order: Order, symbol: "rowSymbol" | "colSymbol") =>
-      $("<a>", { role: "button" })
-        .addClass(className)
-        .data("order", order)
-        .html(ordering[order][symbol])
-        .on("click", function () {
-          const next = ordering[$(this).data("order") as Order].next;
-          $(this).data("order", next);
-          $(this).html(ordering[next][symbol]);
-          refresh();
-        });
-    const rowOrderArrow = orderArrow("pvtRowOrder", opts.rowOrder, "rowSymbol");
-    const colOrderArrow = orderArrow("pvtColOrder", opts.colOrder, "colSymbol");
+    // the arrow is only a symbol, so its tooltip (and accessible name) says which axis it is for, how
+    // that axis is sorted now, and that a click changes it
+    const orderTitle = (axis: "rows" | "cols", order: Order) => {
+      const ls = opts.localeStrings;
+      const sortedBy = {
+        key_a_to_z: ls.tipOrderByName,
+        value_a_to_z: ls.tipOrderByTotalUp,
+        value_z_to_a: ls.tipOrderByTotalDown,
+      }[order];
+      return `${axis === "rows" ? ls.tipRows : ls.tipColumns}: ${sortedBy}\n${ls.tipOrderChange}`;
+    };
+    const orderArrow = (
+      className: string,
+      order: Order,
+      axis: "rows" | "cols",
+      symbol: "rowSymbol" | "colSymbol",
+    ) => {
+      const describe = (arrow: JQuery, current: Order) =>
+        arrow.attr({ title: orderTitle(axis, current), "aria-label": orderTitle(axis, current) });
+      return describe(
+        $("<a>", { role: "button" })
+          .addClass(className)
+          .data("order", order)
+          .html(ordering[order][symbol])
+          .on("click", function () {
+            const next = ordering[$(this).data("order") as Order].next;
+            $(this).data("order", next);
+            $(this).html(ordering[next][symbol]);
+            describe($(this), next);
+            refresh();
+          }),
+        order,
+      );
+    };
+    const rowOrderArrow = orderArrow("pvtRowOrder", opts.rowOrder, "rows", "rowSymbol");
+    const colOrderArrow = orderArrow("pvtColOrder", opts.colOrder, "cols", "colSymbol");
 
     $("<td>")
       .addClass("pvtVals pvtUiCell")
@@ -557,10 +734,15 @@ function pivotUI(
         if (exclusions[attr] != null) (inclusions[attr] ??= []).push(value);
       });
 
+      const expressionTests = [...expressions].map(([attr, { test }]) => [attr, test] as const);
       subopts.filter = (record) => {
         if (!opts.filter(record)) return false;
         for (const k in exclusions) {
+          if (expressions.has(k)) continue; // an expression replaces the ticked values
           if (exclusions[k].includes("" + (record[k] ?? "null"))) return false;
+        }
+        for (const [attr, test] of expressionTests) {
+          if (!test(record[attr])) return false;
         }
         return true;
       };
@@ -574,6 +756,7 @@ function pivotUI(
         vals,
         exclusions,
         inclusions,
+        expressions: Object.fromEntries([...expressions].map(([attr, { text }]) => [attr, text])),
         inclusionsInfo: inclusions, // duplicated for backwards-compatibility
         aggregatorName,
         rendererName: renderer.val() as string,

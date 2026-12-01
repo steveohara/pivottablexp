@@ -122,7 +122,7 @@ describe("gallery", () => {
 
   it("shows every example once, grouped by topic", async () => {
     const { document } = (await open("examples/index.html")).window;
-    expect(cards(document)).toHaveLength(26);
+    expect(cards(document)).toHaveLength(27);
     expect(document.querySelectorAll(".group-title").length).toBeGreaterThanOrEqual(7);
   });
 

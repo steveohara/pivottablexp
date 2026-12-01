@@ -57,7 +57,18 @@
 			cancel: "Annulla",
 			totals: "Totali",
 			vs: "su",
-			by: "da"
+			by: "da",
+			tipSelectAll: "Seleziona tutti i valori mostrati",
+			tipSelectNone: "Deseleziona tutti i valori mostrati",
+			tipApply: "Applica il filtro e chiudi",
+			tipCancel: "Annulla le modifiche e chiudi",
+			tipRows: "Righe",
+			tipColumns: "Colonne",
+			tipOrderByName: "ordinato per nome, dalla A alla Z",
+			tipOrderByTotalUp: "ordinato per totale, dal più basso al più alto",
+			tipOrderByTotalDown: "ordinato per totale, dal più alto al più basso",
+			tipOrderChange: "Fai clic per cambiare l'ordinamento",
+			tipToggleControls: "Mostra o nascondi i controlli"
 		},
 		aggregators: {
 			Numero: tpl.count(frFmtInt),

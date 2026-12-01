@@ -33,6 +33,17 @@ $.pivotUtilities.locales.tr = {
     totals: "Toplam",
     vs: "vs",
     by: "ile",
+    tipSelectAll: "Gösterilen tüm değerleri işaretle",
+    tipSelectNone: "Gösterilen tüm değerlerin işaretini kaldır",
+    tipApply: "Filtreyi uygula ve kapat",
+    tipCancel: "Değişiklikleri at ve kapat",
+    tipRows: "Satırlar",
+    tipColumns: "Sütunlar",
+    tipOrderByName: "ada göre sıralı, A'dan Z'ye",
+    tipOrderByTotalUp: "toplama göre sıralı, düşükten yükseğe",
+    tipOrderByTotalDown: "toplama göre sıralı, yüksekten düşüğe",
+    tipOrderChange: "Sıralamayı değiştirmek için tıklayın",
+    tipToggleControls: "Denetimleri göster/gizle",
   },
 
   aggregators: {

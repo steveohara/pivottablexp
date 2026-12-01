@@ -92,6 +92,10 @@ function getSort(sorters, attr) {
 	}
 	return naturalSort;
 }
+/** Whether the value is a number, or a string that holds one (jQuery's removed $.isNumeric) */
+function isNumeric(value) {
+	return (typeof value === "number" || typeof value === "string") && !isNaN(Number(value) - parseFloat(value));
+}
 // src/aggregators.ts
 var count = (formatter = usFmtInt) => () => () => {
 	let n = 0;
@@ -607,8 +611,21 @@ var locales = { en: {
 		selectNone: "Select None",
 		tooMany: "(too many to list)",
 		filterResults: "Filter values",
+		expression: "Expression",
+		expressionPlaceholder: "e.g. >= 30 and < 50",
 		apply: "Apply",
 		cancel: "Cancel",
+		tipSelectAll: "Tick all the values shown in the list",
+		tipSelectNone: "Untick all the values shown in the list",
+		tipApply: "Apply the filter and close",
+		tipCancel: "Discard the changes and close",
+		tipRows: "Rows",
+		tipColumns: "Columns",
+		tipOrderByName: "sorted by name, A to Z",
+		tipOrderByTotalUp: "sorted by total, low to high",
+		tipOrderByTotalDown: "sorted by total, high to low",
+		tipOrderChange: "Click to change the order",
+		tipToggleControls: "Show/hide the controls",
 		totals: "Totals",
 		vs: "vs",
 		by: "by"
@@ -846,6 +863,7 @@ var stateKeys = [
 	"colOrder",
 	"exclusions",
 	"inclusions",
+	"expressions",
 	"aggregatorName",
 	"rendererName"
 ];
@@ -895,6 +913,310 @@ function clearSavedState(key) {
 		logError$1(e);
 	}
 }
+// src/expression.ts
+/** Thrown for an expression that cannot be read. The message says what is wrong and where. */
+var ExpressionError = class extends Error {
+	constructor(message, position) {
+		super(message);
+		_defineProperty(
+			this,
+			/** The index in the text where the problem is */
+			"position",
+			void 0
+		);
+		this.name = "ExpressionError";
+		this.position = position;
+	}
+};
+var TWO_CHAR_OPERATORS = [
+	"<=",
+	">=",
+	"!=",
+	"<>",
+	"==",
+	"&&",
+	"||"
+];
+var ONE_CHAR_OPERATORS = "=<>~!";
+var COMPARISONS = [
+	"=",
+	"==",
+	"!=",
+	"<>",
+	"<",
+	"<=",
+	">",
+	">=",
+	"~"
+];
+function tokenize(source) {
+	const tokens = [];
+	let i = 0;
+	while (i < source.length) {
+		const ch = source[i];
+		if (/\s/.test(ch)) i++;
+		else if (ch === "(" || ch === ")" || ch === ",") {
+			tokens.push({
+				kind: ch,
+				text: ch,
+				position: i
+			});
+			i++;
+		} else if (ch === "\"" || ch === "'") {
+			let text = "";
+			let j = i + 1;
+			for (;;) {
+				if (j >= source.length) throw new ExpressionError(`The quote is not closed at character ${i + 1}`, i);
+				const c = source[j];
+				if (c === "\\" && (source[j + 1] === ch || source[j + 1] === "\\")) {
+					text += source[j + 1];
+					j += 2;
+				} else if (c === ch) break;
+				else {
+					text += c;
+					j++;
+				}
+			}
+			tokens.push({
+				kind: "string",
+				text,
+				position: i
+			});
+			i = j + 1;
+		} else if (TWO_CHAR_OPERATORS.includes(source.substr(i, 2))) {
+			tokens.push({
+				kind: "op",
+				text: source.substr(i, 2),
+				position: i
+			});
+			i += 2;
+		} else if (ONE_CHAR_OPERATORS.includes(ch)) {
+			tokens.push({
+				kind: "op",
+				text: ch,
+				position: i
+			});
+			i++;
+		} else {
+			let j = i;
+			while (j < source.length && !/[\s(),"']/.test(source[j])) j++;
+			tokens.push({
+				kind: "word",
+				text: source.slice(i, j),
+				position: i
+			});
+			i = j;
+		}
+	}
+	tokens.push({
+		kind: "end",
+		text: "",
+		position: source.length
+	});
+	return tokens;
+}
+var describe = (token) => token.kind === "end" ? "nothing" : `"${token.text}"`;
+var where = (token) => token.kind === "end" ? "at the end" : `at character ${token.position + 1}`;
+function fail(message, token) {
+	throw new ExpressionError(`${message} ${where(token)}`, token.position);
+}
+function operand(token) {
+	const text = token.text;
+	return {
+		text,
+		lower: text.toLowerCase(),
+		num: isNumeric(text) ? Number(text) : null
+	};
+}
+var textOf = (value) => value == null ? "" : String(value);
+var Parser = class {
+	constructor(tokens, sorter) {
+		_defineProperty(this, "tokens", void 0);
+		_defineProperty(this, "sorter", void 0);
+		_defineProperty(this, "index", 0);
+		this.tokens = tokens;
+		this.sorter = sorter;
+	}
+	peek() {
+		return this.tokens[this.index];
+	}
+	next() {
+		const token = this.tokens[this.index];
+		if (token.kind !== "end") this.index++;
+		return token;
+	}
+	isWord(token, ...words) {
+		return token.kind === "word" && words.includes(token.text.toLowerCase());
+	}
+	isOp(token, ...ops) {
+		return token.kind === "op" && ops.includes(token.text);
+	}
+	parse() {
+		const result = this.parseOr();
+		const rest = this.peek();
+		if (rest.kind !== "end") fail(`Unexpected ${describe(rest)}. Join tests with "and" or "or", and put a value that has spaces or brackets in quotes.`, rest);
+		return result;
+	}
+	parseOr() {
+		let left = this.parseAnd();
+		while (this.isWord(this.peek(), "or") || this.isOp(this.peek(), "||")) {
+			this.next();
+			const a = left;
+			const b = this.parseAnd();
+			left = (v) => a(v) || b(v);
+		}
+		return left;
+	}
+	parseAnd() {
+		let left = this.parseNot();
+		while (this.isWord(this.peek(), "and") || this.isOp(this.peek(), "&&")) {
+			this.next();
+			const a = left;
+			const b = this.parseNot();
+			left = (v) => a(v) && b(v);
+		}
+		return left;
+	}
+	parseNot() {
+		const token = this.peek();
+		if (this.isWord(token, "not") || this.isOp(token, "!")) {
+			this.next();
+			const inner = this.parseNot();
+			return (v) => !inner(v);
+		}
+		if (token.kind === "(") {
+			this.next();
+			const inner = this.parseOr();
+			const close = this.peek();
+			if (close.kind !== ")") fail(`Expected ")" but found ${describe(close)}`, close);
+			this.next();
+			return inner;
+		}
+		return this.parseTest();
+	}
+	parseOperand(after) {
+		const token = this.next();
+		if (token.kind !== "word" && token.kind !== "string") fail(`Expected a value after ${after} but found ${describe(token)}`, token);
+		return operand(token);
+	}
+	parseTest() {
+		const token = this.next();
+		if (token.kind === "op") {
+			if (!COMPARISONS.includes(token.text)) fail(`Expected a test such as >= 30 but found ${describe(token)}`, token);
+			const value = this.parseOperand(`"${token.text}"`);
+			switch (token.text) {
+				case "=":
+				case "==": return this.equals(value);
+				case "!=":
+				case "<>": {
+					const same = this.equals(value);
+					return (v) => !same(v);
+				}
+				case "<": return this.ordered(value, (c) => c < 0);
+				case "<=": return this.ordered(value, (c) => c <= 0);
+				case ">": return this.ordered(value, (c) => c > 0);
+				case ">=": return this.ordered(value, (c) => c >= 0);
+				default: return this.matches(value, token);
+			}
+		}
+		if (token.kind === "word") switch (token.text.toLowerCase()) {
+			case "matches": return this.matches(this.parseOperand(`"${token.text}"`), token);
+			case "contains": {
+				const { lower } = this.parseOperand(`"${token.text}"`);
+				return (v) => textOf(v).toLowerCase().includes(lower);
+			}
+			case "startswith": return this.startsOrEnds(token, "startsWith");
+			case "endswith": return this.startsOrEnds(token, "endsWith");
+			case "starts":
+			case "ends": {
+				const withWord = this.next();
+				if (!this.isWord(withWord, "with")) fail(`Expected "with" after "${token.text}"`, withWord);
+				return this.startsOrEnds(token, token.text.toLowerCase() === "starts" ? "startsWith" : "endsWith");
+			}
+			case "in": return this.parseIn(token);
+			case "between": {
+				const low = this.parseOperand(`"${token.text}"`);
+				const and = this.next();
+				if (!this.isWord(and, "and") && !this.isOp(and, "&&")) fail(`Expected "and" in "between" but found ${describe(and)}`, and);
+				const high = this.parseOperand(`"and"`);
+				const atLeast = this.ordered(low, (c) => c >= 0);
+				const atMost = this.ordered(high, (c) => c <= 0);
+				return (v) => atLeast(v) && atMost(v);
+			}
+			case "is": {
+				let negate = false;
+				let word = this.next();
+				if (this.isWord(word, "not")) {
+					negate = true;
+					word = this.next();
+				}
+				if (!this.isWord(word, "empty")) fail(`Expected "empty" after "is" but found ${describe(word)}`, word);
+				return negate ? (v) => textOf(v).trim() !== "" : (v) => textOf(v).trim() === "";
+			}
+		}
+		if (token.kind === "end") fail(`Expected a test such as >= 30 or contains abc`, token);
+		fail(`Expected an operator such as =, >=, contains or in before ${describe(token)}, for example = ${token.text}`, token);
+	}
+	parseIn(inToken) {
+		const open = this.next();
+		if (open.kind !== "(") fail(`Expected "(" after "${inToken.text}" but found ${describe(open)}`, open);
+		const tests = [];
+		for (;;) {
+			tests.push(this.equals(this.parseOperand(tests.length ? `","` : `"("`)));
+			const separator = this.next();
+			if (separator.kind === ")") break;
+			if (separator.kind !== ",") fail(`Expected "," or ")" but found ${describe(separator)}`, separator);
+		}
+		return (v) => tests.some((test) => test(v));
+	}
+	startsOrEnds(token, method) {
+		const { lower } = this.parseOperand(`"${token.text}"`);
+		return (v) => textOf(v).toLowerCase()[method](lower);
+	}
+	/** Numbers are equal as numbers, anything else is equal ignoring case */
+	equals({ lower, num }) {
+		return (v) => {
+			const text = textOf(v);
+			if (num != null && isNumeric(text)) return Number(text) === num;
+			return text.toLowerCase() === lower;
+		};
+	}
+	/**
+	* Compares with the operand. With the default sorter, numbers are compared as numbers and text as
+	* text, and a number is never ordered against text (so "> 10" does not let "abc" through). A sorter
+	* set for the attribute (months, say) is used as it is. An empty value is never ordered.
+	*/
+	ordered(value, accept) {
+		const custom = this.sorter !== naturalSort;
+		return (v) => {
+			const text = textOf(v);
+			if (text.trim() === "") return false;
+			if (custom) return accept(this.sorter(text, value.text));
+			const numeric = isNumeric(text);
+			if (numeric !== (value.num != null)) return false;
+			return accept(numeric ? Number(text) - value.num : naturalSort(text.toLowerCase(), value.lower));
+		};
+	}
+	matches(value, token) {
+		let pattern;
+		try {
+			pattern = new RegExp(value.text, "i");
+		} catch (e) {
+			fail(`"${value.text}" is not a valid pattern (${e instanceof Error ? e.message : e})`, token);
+		}
+		return (v) => pattern.test(textOf(v));
+	}
+};
+/**
+* Reads a filter expression and returns the function that tests a value against it, or null when the
+* text is empty (nothing to filter). Throws an ExpressionError when the text cannot be read.
+*
+* @param sorter orders values for <, <=, > and >= when they are not numbers (default: naturalSort)
+*/
+function parseExpression(text, sorter = naturalSort) {
+	if (text.trim() === "") return null;
+	return new Parser(tokenize(text), sorter).parse();
+}
 // src/ui.ts
 var ordering = {
 	key_a_to_z: {
@@ -936,27 +1258,96 @@ function buildSearchPredicate(search, sorter) {
 	};
 	return (v) => v.toLowerCase().indexOf(search) !== -1;
 }
+/**
+* Reads the "expressions" option. What cannot be used (not text, an attribute the data does not have,
+* an expression that does not parse) is reported to the console and left out, so a bad stored
+* state never stops the table from showing.
+*/
+function readExpressions(opts, attrValues) {
+	const applied = /* @__PURE__ */ new Map();
+	const given = opts.expressions;
+	if (given == null || typeof given !== "object") return applied;
+	for (const [attr, text] of Object.entries(given)) {
+		if (typeof text !== "string" || text.trim() === "") continue;
+		if (!Object.prototype.hasOwnProperty.call(attrValues, attr)) continue;
+		try {
+			const test = parseExpression(text, getSort(opts.sorters, attr));
+			if (test) applied.set(attr, {
+				text: text.trim(),
+				test
+			});
+		} catch (e) {
+			console.error(`Ignoring the filter expression of "${attr}": ${e.message}`);
+		}
+	}
+	return applied;
+}
 var openBoxes = [];
-var listeningForEscape = false;
+var listeningForDismissal = false;
 var isEscape = (e) => e.key === "Escape" || e.key === "Esc" || e.keyCode === 27;
 var isEnter = (e) => e.key === "Enter" || e.keyCode === 13;
 var isActivation = (e) => isEnter(e) || e.key === " " || e.key === "Spacebar" || e.keyCode === 32;
-/** One listener for the whole page: it works wherever the focus is, and closes the newest box first */
-function listenForEscape() {
-	if (listeningForEscape || typeof document === "undefined") return;
-	listeningForEscape = true;
+/**
+* Two listeners for the whole page, so that they work wherever the focus or the pointer is. Escape
+* closes the newest box first. A press outside every open box (and the arrows that opened them)
+* closes them all, undoing what was not applied, as Escape does.
+*/
+function listenForDismissal() {
+	if (listeningForDismissal || typeof document === "undefined") return;
+	listeningForDismissal = true;
+	const forgetReplaced = () => {
+		for (let i = openBoxes.length - 1; i >= 0; i--) if (!openBoxes[i].isAttached()) openBoxes.splice(i, 1);
+	};
 	document.addEventListener("keydown", (e) => {
-		while (openBoxes.length && !openBoxes[openBoxes.length - 1].isAttached()) openBoxes.pop();
+		forgetReplaced();
 		if (!openBoxes.length || e.defaultPrevented || !isEscape(e)) return;
 		e.preventDefault();
 		openBoxes[openBoxes.length - 1].cancel();
 	});
+	document.addEventListener("pointerdown", (e) => {
+		if (e.button > 0) return;
+		forgetReplaced();
+		const target = e.target instanceof Node ? e.target : null;
+		for (const box of [...openBoxes]) if (!target || !box.owns(target)) box.dismiss();
+	}, true);
+}
+/**
+* Where to put an absolutely positioned box so that it sits just below and right of the trigger.
+* `trigger.position()` is not used: browsers count a static table cell as the offset parent of the
+* trigger, so it measures from the cell, while the box is placed from its own positioned ancestor
+* (usually the page). Both ends are measured on the page instead.
+*/
+function boxPosition(box, trigger, gap = 10) {
+	var _trigger$offset;
+	const at = (_trigger$offset = trigger.offset()) !== null && _trigger$offset !== void 0 ? _trigger$offset : {
+		left: 0,
+		top: 0
+	};
+	const parent = box.offsetParent();
+	let originLeft = 0;
+	let originTop = 0;
+	if (!parent.is("html")) {
+		var _parent$offset, _parent$scrollLeft, _parent$scrollTop;
+		const parentAt = (_parent$offset = parent.offset()) !== null && _parent$offset !== void 0 ? _parent$offset : {
+			left: 0,
+			top: 0
+		};
+		originLeft = parentAt.left + (parseFloat(parent.css("border-left-width")) || 0);
+		originTop = parentAt.top + (parseFloat(parent.css("border-top-width")) || 0);
+		originLeft -= (_parent$scrollLeft = parent.scrollLeft()) !== null && _parent$scrollLeft !== void 0 ? _parent$scrollLeft : 0;
+		originTop -= (_parent$scrollTop = parent.scrollTop()) !== null && _parent$scrollTop !== void 0 ? _parent$scrollTop : 0;
+	}
+	return {
+		left: at.left - originLeft + gap,
+		top: at.top - originTop + gap
+	};
 }
 /** Creates the draggable item of an attribute, and its (hidden) filter box */
 function createAttribute(attr, index, ctx) {
-	const { opts, attrValues, refresh } = ctx;
+	var _expressions$get$text, _expressions$get;
+	const { opts, attrValues, expressions, refresh } = ctx;
 	const values = Object.keys(attrValues[attr]);
-	let hasExcludedItem = false;
+	let hasExcludedItem = expressions.has(attr);
 	const valueList = $("<div>").addClass("pvtFilterBox").hide();
 	valueList.append($("<h4>").append($("<span>").text(attr), $("<span>").addClass("count").text(`(${values.length})`)));
 	if (values.length > opts.menuLimit) valueList.append($("<p>").html(opts.localeStrings.tooMany));
@@ -976,12 +1367,12 @@ function createAttribute(attr, index, ctx) {
 				});
 			});
 			controls.append($("<br>"));
-			$("<button>", { type: "button" }).appendTo(controls).html(opts.localeStrings.selectAll).on("click", () => {
-				valueList.find("input:visible:not(:checked)").prop("checked", true).toggleClass("changed");
+			$("<button>", { type: "button" }).appendTo(controls).addClass("pvtSelectionButton").attr("title", opts.localeStrings.tipSelectAll).html(opts.localeStrings.selectAll).on("click", () => {
+				valueList.find("input.pvtFilter:visible:not(:checked)").prop("checked", true).toggleClass("changed");
 				return false;
 			});
-			$("<button>", { type: "button" }).appendTo(controls).html(opts.localeStrings.selectNone).on("click", () => {
-				valueList.find("input:visible:checked").prop("checked", false).toggleClass("changed");
+			$("<button>", { type: "button" }).appendTo(controls).addClass("pvtSelectionButton").attr("title", opts.localeStrings.tipSelectNone).html(opts.localeStrings.selectNone).on("click", () => {
+				valueList.find("input.pvtFilter:visible:checked").prop("checked", false).toggleClass("changed");
 				return false;
 			});
 		}
@@ -1001,13 +1392,33 @@ function createAttribute(attr, index, ctx) {
 			checkContainer.append($("<p>").append(filterItem));
 		}
 	}
+	const expressionInput = $("<input>", { type: "text" }).addClass("pvtExpression").attr({
+		placeholder: opts.localeStrings.expressionPlaceholder,
+		autocomplete: "off",
+		spellcheck: "false"
+	}).val((_expressions$get$text = (_expressions$get = expressions.get(attr)) === null || _expressions$get === void 0 ? void 0 : _expressions$get.text) !== null && _expressions$get$text !== void 0 ? _expressions$get$text : "");
+	const expressionError = $("<div>").addClass("pvtExpressionError").attr("role", "alert");
+	$("<div>").addClass("pvtExpressionBox").append($("<label>").append($("<span>").addClass("pvtExpressionLabel").text(opts.localeStrings.expression), expressionInput), expressionError).appendTo(valueList);
+	expressionInput.attr("aria-label", `${opts.localeStrings.expression}: ${attr}`);
+	const syncSelection = () => {
+		const off = String(expressionInput.val()).trim() !== "";
+		valueList.find("input.pvtFilter, input.pvtSearch, .pvtSelectionButton").prop("disabled", off);
+		valueList.toggleClass("pvtSelectionOff", off);
+	};
+	expressionInput.on("input", () => {
+		expressionError.text("");
+		expressionInput.removeAttr("aria-invalid");
+		syncSelection();
+	});
+	syncSelection();
 	const attrElem = $("<li>").addClass(`axis_${index}`);
 	const trigger = $("<span>").addClass("pvtTriangle").attr({
 		role: "button",
 		tabindex: "0",
 		"aria-haspopup": "dialog",
 		"aria-expanded": "false",
-		"aria-label": `${opts.localeStrings.filterResults}: ${attr}`
+		"aria-label": `${opts.localeStrings.filterResults}: ${attr}`,
+		title: `${opts.localeStrings.filterResults}: ${attr}`
 	}).html(" &#x25BE;");
 	valueList.attr({
 		role: "dialog",
@@ -1016,14 +1427,21 @@ function createAttribute(attr, index, ctx) {
 	});
 	const entry = {
 		cancel: () => cancelBox(),
+		dismiss: () => cancelBox(false),
+		owns: (target) => valueList[0].contains(target) || trigger[0].contains(target),
 		isAttached: () => $.contains(document.documentElement, valueList[0])
 	};
-	const closeBox = () => {
-		const hadFocus = valueList[0].contains(document.activeElement);
-		if (valueList.find("[type='checkbox']").length > valueList.find("[type='checkbox']:checked").length) attrElem.addClass("pvtFilteredAttribute");
+	const closeBox = (restoreFocus = true) => {
+		var _expressions$get$text2, _expressions$get2;
+		const hadFocus = restoreFocus && valueList[0].contains(document.activeElement);
+		if (expressions.has(attr) || valueList.find("[type='checkbox']").length > valueList.find("[type='checkbox']:checked").length) attrElem.addClass("pvtFilteredAttribute");
 		else attrElem.removeClass("pvtFilteredAttribute");
 		valueList.find(".pvtSearch").val("");
 		valueList.find(".pvtCheckContainer p").show();
+		expressionInput.val((_expressions$get$text2 = (_expressions$get2 = expressions.get(attr)) === null || _expressions$get2 === void 0 ? void 0 : _expressions$get2.text) !== null && _expressions$get$text2 !== void 0 ? _expressions$get$text2 : "");
+		syncSelection();
+		expressionError.text("");
+		expressionInput.removeAttr("aria-invalid");
 		valueList.hide();
 		trigger.attr("aria-expanded", "false");
 		const at = openBoxes.indexOf(entry);
@@ -1031,33 +1449,45 @@ function createAttribute(attr, index, ctx) {
 		if (hadFocus) trigger[0].focus();
 	};
 	const applyBox = () => {
-		if (valueList.find(".changed").removeClass("changed").length) refresh();
+		var _expressions$get$text3, _expressions$get3;
+		const typed = String(expressionInput.val()).trim();
+		let test;
+		try {
+			test = parseExpression(typed, getSort(opts.sorters, attr));
+		} catch (e) {
+			expressionError.text(e.message);
+			expressionInput.attr("aria-invalid", "true")[0].focus();
+			return;
+		}
+		const expressionChanged = typed !== ((_expressions$get$text3 = (_expressions$get3 = expressions.get(attr)) === null || _expressions$get3 === void 0 ? void 0 : _expressions$get3.text) !== null && _expressions$get$text3 !== void 0 ? _expressions$get$text3 : "");
+		if (test) expressions.set(attr, {
+			text: typed,
+			test
+		});
+		else expressions.delete(attr);
+		if (valueList.find(".changed").removeClass("changed").length > 0 || expressionChanged) refresh();
 		closeBox();
 	};
-	const cancelBox = () => {
+	const cancelBox = (restoreFocus = true) => {
 		valueList.find(".changed:checked").removeClass("changed").prop("checked", false);
 		valueList.find(".changed:not(:checked)").removeClass("changed").prop("checked", true);
-		closeBox();
+		closeBox(restoreFocus);
 	};
 	const finalButtons = $("<p>").appendTo(valueList);
-	if (values.length <= opts.menuLimit) $("<button>", { type: "button" }).text(opts.localeStrings.apply).appendTo(finalButtons).on("click", applyBox);
-	$("<button>", { type: "button" }).text(opts.localeStrings.cancel).appendTo(finalButtons).on("click", cancelBox);
+	$("<button>", { type: "button" }).text(opts.localeStrings.apply).attr("title", opts.localeStrings.tipApply).appendTo(finalButtons).on("click", applyBox);
+	$("<button>", { type: "button" }).text(opts.localeStrings.cancel).attr("title", opts.localeStrings.tipCancel).appendTo(finalButtons).on("click", () => cancelBox());
 	valueList.on("keydown", (e) => {
-		if (!isEnter(e) || values.length > opts.menuLimit || $(e.target).is("button, textarea, select")) return;
+		if (!isEnter(e) || $(e.target).is("button, textarea, select")) return;
 		e.preventDefault();
 		applyBox();
 	});
 	const openBox = (fromKeyboard) => {
 		var _first$;
-		const { left, top } = trigger.position();
-		valueList.css({
-			left: left + 10,
-			top: top + 10
-		}).show();
+		valueList.show().css(boxPosition(valueList, trigger));
 		trigger.attr("aria-expanded", "true");
 		if (openBoxes.indexOf(entry) === -1) openBoxes.push(entry);
-		listenForEscape();
-		(_first$ = (fromKeyboard ? valueList.find("input.pvtSearch, input.pvtFilter, button").first() : valueList)[0]) === null || _first$ === void 0 || _first$.focus();
+		listenForDismissal();
+		(_first$ = (fromKeyboard ? valueList.find("input.pvtSearch, input.pvtFilter, input.pvtExpression, button").filter(":enabled").first() : valueList)[0]) === null || _first$ === void 0 || _first$.focus();
 	};
 	trigger.on("click", () => openBox(false)).on("keydown", (e) => {
 		if (!isActivation(e)) return;
@@ -1099,7 +1529,8 @@ function pivotUI(el, input, inputOpts, overwrite = false, locale = "en") {
 		onRefresh: null,
 		showUI: true,
 		filter: () => true,
-		sorters: {}
+		sorters: {},
+		expressions: {}
 	};
 	const localeStrings = $.extend(true, {}, locales.en.localeStrings, locales[locale].localeStrings);
 	const localeDefaults = {
@@ -1131,6 +1562,7 @@ function pivotUI(el, input, inputOpts, overwrite = false, locale = "en") {
 			}
 			recordsProcessed++;
 		});
+		const expressions = readExpressions(opts, attrValues);
 		const uiTable = $("<table>", { class: "pvtUi" }).attr("cellpadding", 5);
 		const rendererControl = $("<td>").addClass("pvtUiCell");
 		const renderer = $("<select>").addClass("pvtRenderer").appendTo(rendererControl).on("change", () => refresh());
@@ -1153,6 +1585,7 @@ function pivotUI(el, input, inputOpts, overwrite = false, locale = "en") {
 			const { attrElem, valueList } = createAttribute(attr, i, {
 				opts,
 				attrValues,
+				expressions,
 				refresh: () => refresh()
 			});
 			unused.append(attrElem).append(valueList);
@@ -1160,14 +1593,30 @@ function pivotUI(el, input, inputOpts, overwrite = false, locale = "en") {
 		const tr1 = $("<tr>").appendTo(uiTable);
 		const aggregator = $("<select>").addClass("pvtAggregator").on("change", () => refresh());
 		for (const x of Object.keys(opts.aggregators)) aggregator.append($("<option>").val(x).html(x));
-		const orderArrow = (className, order, symbol) => $("<a>", { role: "button" }).addClass(className).data("order", order).html(ordering[order][symbol]).on("click", function() {
-			const next = ordering[$(this).data("order")].next;
-			$(this).data("order", next);
-			$(this).html(ordering[next][symbol]);
-			refresh();
-		});
-		const rowOrderArrow = orderArrow("pvtRowOrder", opts.rowOrder, "rowSymbol");
-		const colOrderArrow = orderArrow("pvtColOrder", opts.colOrder, "colSymbol");
+		const orderTitle = (axis, order) => {
+			const ls = opts.localeStrings;
+			const sortedBy = {
+				key_a_to_z: ls.tipOrderByName,
+				value_a_to_z: ls.tipOrderByTotalUp,
+				value_z_to_a: ls.tipOrderByTotalDown
+			}[order];
+			return `${axis === "rows" ? ls.tipRows : ls.tipColumns}: ${sortedBy}\n${ls.tipOrderChange}`;
+		};
+		const orderArrow = (className, order, axis, symbol) => {
+			const describe = (arrow, current) => arrow.attr({
+				title: orderTitle(axis, current),
+				"aria-label": orderTitle(axis, current)
+			});
+			return describe($("<a>", { role: "button" }).addClass(className).data("order", order).html(ordering[order][symbol]).on("click", function() {
+				const next = ordering[$(this).data("order")].next;
+				$(this).data("order", next);
+				$(this).html(ordering[next][symbol]);
+				describe($(this), next);
+				refresh();
+			}), order);
+		};
+		const rowOrderArrow = orderArrow("pvtRowOrder", opts.rowOrder, "rows", "rowSymbol");
+		const colOrderArrow = orderArrow("pvtColOrder", opts.colOrder, "cols", "colSymbol");
 		$("<td>").addClass("pvtVals pvtUiCell").appendTo(tr1).append(aggregator).append(rowOrderArrow).append(colOrderArrow).append($("<br>"));
 		$("<td>").addClass("pvtAxisContainer pvtHorizList pvtCols pvtUiCell").appendTo(tr1);
 		const tr2 = $("<tr>").appendTo(uiTable);
@@ -1244,12 +1693,15 @@ function pivotUI(el, input, inputOpts, overwrite = false, locale = "en") {
 				const [attr, value] = $(this).data("filter");
 				if (exclusions[attr] != null) ((_inclusions$attr = inclusions[attr]) !== null && _inclusions$attr !== void 0 ? _inclusions$attr : inclusions[attr] = []).push(value);
 			});
+			const expressionTests = [...expressions].map(([attr, { test }]) => [attr, test]);
 			subopts.filter = (record) => {
 				if (!opts.filter(record)) return false;
 				for (const k in exclusions) {
 					var _record$k;
+					if (expressions.has(k)) continue;
 					if (exclusions[k].includes("" + ((_record$k = record[k]) !== null && _record$k !== void 0 ? _record$k : "null"))) return false;
 				}
+				for (const [attr, test] of expressionTests) if (!test(record[attr])) return false;
 				return true;
 			};
 			pivotTable.pivot(materializedInput, subopts);
@@ -1261,6 +1713,7 @@ function pivotUI(el, input, inputOpts, overwrite = false, locale = "en") {
 				vals,
 				exclusions,
 				inclusions,
+				expressions: Object.fromEntries([...expressions].map(([attr, { text }]) => [attr, text])),
 				inclusionsInfo: inclusions,
 				aggregatorName,
 				rendererName: renderer.val()

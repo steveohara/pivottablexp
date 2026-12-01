@@ -36,6 +36,12 @@ export interface PivotViewerOptions {
   fileName?: string | null;
   /** The key to press with Ctrl/Cmd for each action; false disables the shortcuts */
   keys?: Partial<Record<ViewerAction, string | false | null>> | false;
+  /**
+   * The language of the interface, the key of a locale loaded from a pivottablexp.xx.js file ("fr").
+   * It is passed to pivotUI and also translates the tooltip of the arrow that shows or hides the
+   * controls. Default: "en".
+   */
+  locale?: string;
   /** Show links in labels */
   linkLabels?: boolean;
   /** Size the table to the window */
@@ -136,6 +142,7 @@ function pivotViewer(el: JQuery, input: PivotInput, inputOpts: PivotViewerOption
     storageKey: defaultStorageKey(),
     state: null,
     fileName: null,
+    locale: "en",
     linkLabels: true,
     fitToWindow: true,
     pivotUI: {} as PivotUIOptions,
@@ -195,9 +202,16 @@ function pivotViewer(el: JQuery, input: PivotInput, inputOpts: PivotViewerOption
   };
 
   let uiVisible = uiOpts.showUI !== false;
+  const { locales } = $.pivotUtilities;
+  const strings = $.extend(
+    {},
+    locales.en.localeStrings,
+    locales[opts.locale]?.localeStrings,
+    opts.pivotUI.localeStrings,
+  );
   const arrow = $("<div>", {
     class: "pvtToggleUI",
-    title: "Show/hide the controls",
+    title: strings.tipToggleControls,
   }).appendTo("body");
   const toggle = () => {
     uiVisible = !uiVisible;
@@ -240,7 +254,7 @@ function pivotViewer(el: JQuery, input: PivotInput, inputOpts: PivotViewerOption
     setTimeout(keepFilterBoxesVisible, 0);
   });
 
-  el.pivotUI(input, uiOpts);
+  el.pivotUI(input, uiOpts, false, opts.locale);
 
   if (opts.linkLabels) linkify(el.find(".pvtCheckContainer span.value"));
   fit();

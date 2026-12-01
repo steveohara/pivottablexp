@@ -33,6 +33,17 @@ $.pivotUtilities.locales.zh = {
     totals: "合计",
     vs: "于",
     by: "分组于",
+    tipSelectAll: "勾选所有显示的值",
+    tipSelectNone: "取消勾选所有显示的值",
+    tipApply: "应用筛选并关闭",
+    tipCancel: "放弃更改并关闭",
+    tipRows: "行",
+    tipColumns: "列",
+    tipOrderByName: "按名称排序，A 到 Z",
+    tipOrderByTotalUp: "按合计排序，从低到高",
+    tipOrderByTotalDown: "按合计排序，从高到低",
+    tipOrderChange: "点击以更改排序",
+    tipToggleControls: "显示/隐藏控件",
   },
 
   aggregators: {

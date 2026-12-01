@@ -55,7 +55,18 @@
 			filterResults: "Ergebnisse filtern",
 			totals: "Gesamt",
 			vs: "gegen",
-			by: "pro"
+			by: "pro",
+			tipSelectAll: "Alle angezeigten Werte markieren",
+			tipSelectNone: "Markierung aller angezeigten Werte aufheben",
+			tipApply: "Filter anwenden und schließen",
+			tipCancel: "Änderungen verwerfen und schließen",
+			tipRows: "Zeilen",
+			tipColumns: "Spalten",
+			tipOrderByName: "sortiert nach Name, A bis Z",
+			tipOrderByTotalUp: "sortiert nach Summe, aufsteigend",
+			tipOrderByTotalDown: "sortiert nach Summe, absteigend",
+			tipOrderChange: "Klicken, um die Sortierung zu ändern",
+			tipToggleControls: "Steuerelemente ein-/ausblenden"
 		},
 		aggregators: {
 			Anzahl: tpl.count(frFmtInt),

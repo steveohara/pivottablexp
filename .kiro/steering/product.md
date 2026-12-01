@@ -35,8 +35,9 @@ Always keep the lineage and attribution in the README, and never describe PivotT
 - **The UI stays usable without a mouse where it already is.** Real `<button>`, `<select>` and `<input>` elements, no hover-only
   behaviour, no information carried by colour alone (the filtered-attribute highlight also has the count in the filter box).
   Do not make the UI worse for keyboard or touch use.
-- **Every popup works from the keyboard like any other popup**: it can be opened with Enter or Space, closes with Esc (cancelling what
-  was not applied), applies with Enter in its text field, and gives the focus back to what opened it (only if the focus was inside).
+- **Every popup works from the keyboard like any other popup**: it can be opened with Enter or Space, closes with Esc or a click outside it
+  (both cancel what was not applied, and a click outside leaves the focus where the click put it), applies with Enter in its text field,
+  and gives the focus back to what opened it (only if the focus was inside).
   The filter box in `src/ui.ts` is the model, and `tests/filter-box.spec.ts` checks it. A new popup does the same and gets the same tests.
 - Plain, short wording in anything a person reads. UK English (colour, behaviour, licence, organise).
 

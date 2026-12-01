@@ -31,6 +31,17 @@ $.pivotUtilities.locales.pl = {
     totals: "Podsumowanie",
     vs: "vs",
     by: "przez",
+    tipSelectAll: "Zaznacz wszystkie wyświetlone wartości",
+    tipSelectNone: "Odznacz wszystkie wyświetlone wartości",
+    tipApply: "Zastosuj filtr i zamknij",
+    tipCancel: "Odrzuć zmiany i zamknij",
+    tipRows: "Wiersze",
+    tipColumns: "Kolumny",
+    tipOrderByName: "posortowano według nazwy, od A do Z",
+    tipOrderByTotalUp: "posortowano według sumy, rosnąco",
+    tipOrderByTotalDown: "posortowano według sumy, malejąco",
+    tipOrderChange: "Kliknij, aby zmienić kolejność",
+    tipToggleControls: "Pokaż/ukryj kontrolki",
   },
 
   aggregators: {

@@ -61,7 +61,18 @@
 			apply: "Aplicar",
 			cancel: "Cancelar",
 			vs: "vs",
-			by: "por"
+			by: "por",
+			tipSelectAll: "Marcar todos os valores apresentados",
+			tipSelectNone: "Desmarcar todos os valores apresentados",
+			tipApply: "Aplicar o filtro e fechar",
+			tipCancel: "Descartar as alterações e fechar",
+			tipRows: "Linhas",
+			tipColumns: "Colunas",
+			tipOrderByName: "ordenado por nome, de A a Z",
+			tipOrderByTotalUp: "ordenado por total, do menor para o maior",
+			tipOrderByTotalDown: "ordenado por total, do maior para o menor",
+			tipOrderChange: "Clique para alterar a ordem",
+			tipToggleControls: "Mostrar/ocultar os controles"
 		},
 		aggregators: {
 			Contagem: tpl.count(frFmtInt),

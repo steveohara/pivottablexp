@@ -55,7 +55,18 @@
 			filterResults: "Filtro vlerat",
 			totals: "Totalet",
 			vs: "kundër",
-			by: "për"
+			by: "për",
+			tipSelectAll: "Zgjidh të gjitha vlerat e shfaqura",
+			tipSelectNone: "Hiq zgjedhjen e të gjitha vlerave të shfaqura",
+			tipApply: "Zbato filtrin dhe mbylle",
+			tipCancel: "Hidh poshtë ndryshimet dhe mbylle",
+			tipRows: "Rreshtat",
+			tipColumns: "Kolonat",
+			tipOrderByName: "renditur sipas emrit, nga A në Zh",
+			tipOrderByTotalUp: "renditur sipas totalit, nga më i vogli te më i madhi",
+			tipOrderByTotalDown: "renditur sipas totalit, nga më i madhi te më i vogli",
+			tipOrderChange: "Kliko për të ndryshuar renditjen",
+			tipToggleControls: "Shfaq/fshih kontrollet"
 		},
 		aggregators: {
 			Numëro: tpl.count(frFmtInt),

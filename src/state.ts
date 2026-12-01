@@ -14,6 +14,7 @@ const stateKeys = [
   "colOrder",
   "exclusions",
   "inclusions",
+  "expressions",
   "aggregatorName",
   "rendererName",
 ] as const;

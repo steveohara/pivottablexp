@@ -335,6 +335,64 @@
       margin-bottom: 4px;
     }
 
+    /* with an expression, the ticks, the search and Select All / None are switched off */
+    &.pvtSelectionOff {
+      .pvtCheckContainer,
+      input.pvtSearch,
+      .pvtSelectionButton {
+        opacity: 0.5;
+      }
+
+      .pvtCheckContainer label {
+        cursor: default;
+
+        &:hover {
+          background: none;
+        }
+      }
+
+      .pvtSelectionButton {
+        cursor: default;
+      }
+    }
+
+    /* the expression box, under the list of values */
+    .pvtExpressionBox {
+      margin: 10px 0 4px;
+      text-align: left;
+    }
+
+    .pvtExpressionLabel {
+      display: block;
+      margin: 0 0 4px 2px;
+      color: var(--pvt-muted);
+      font-size: 0.8em;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    input.pvtExpression {
+      width: 100%;
+      box-sizing: border-box;
+
+      &[aria-invalid="true"] {
+        border-color: var(--pvt-danger);
+      }
+    }
+
+    /* the reason is written out, so the red is not the only sign */
+    .pvtExpressionError {
+      margin: 6px 2px 0;
+      color: var(--pvt-danger);
+      font-size: 0.93em;
+      line-height: 1.35;
+
+      &:empty {
+        display: none;
+      }
+    }
+
     /* Select All and Select None */
     > p:not(:last-child) > button {
       padding: 3px 10px;

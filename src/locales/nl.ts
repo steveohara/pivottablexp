@@ -29,6 +29,17 @@ $.pivotUtilities.locales.nl = {
     totals: "Totaal",
     vs: "versus",
     by: "per",
+    tipSelectAll: "Alle getoonde waarden aanvinken",
+    tipSelectNone: "Alle getoonde waarden uitvinken",
+    tipApply: "Filter toepassen en sluiten",
+    tipCancel: "Wijzigingen negeren en sluiten",
+    tipRows: "Rijen",
+    tipColumns: "Kolommen",
+    tipOrderByName: "gesorteerd op naam, A tot Z",
+    tipOrderByTotalUp: "gesorteerd op totaal, laag naar hoog",
+    tipOrderByTotalDown: "gesorteerd op totaal, hoog naar laag",
+    tipOrderChange: "Klik om de volgorde te wijzigen",
+    tipToggleControls: "Besturing tonen/verbergen",
   },
 
   aggregators: {

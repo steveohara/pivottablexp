@@ -57,7 +57,18 @@
 			vs: "vs",
 			by: "per",
 			apply: "適用する",
-			cancel: "キャンセル"
+			cancel: "キャンセル",
+			tipSelectAll: "表示されているすべての値にチェックを入れます",
+			tipSelectNone: "表示されているすべての値のチェックを外します",
+			tipApply: "フィルターを適用して閉じます",
+			tipCancel: "変更を破棄して閉じます",
+			tipRows: "行",
+			tipColumns: "列",
+			tipOrderByName: "名前順（A から Z）",
+			tipOrderByTotalUp: "合計の昇順",
+			tipOrderByTotalDown: "合計の降順",
+			tipOrderChange: "クリックして並べ替えを変更します",
+			tipToggleControls: "コントロールの表示/非表示"
 		},
 		aggregators: {
 			件数: tpl.count(jpFmtInt),

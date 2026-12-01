@@ -57,7 +57,18 @@
 			vs: "sur",
 			by: "par",
 			apply: "Appliquer",
-			cancel: "Annuler"
+			cancel: "Annuler",
+			tipSelectAll: "Cocher toutes les valeurs affichées",
+			tipSelectNone: "Décocher toutes les valeurs affichées",
+			tipApply: "Appliquer le filtre et fermer",
+			tipCancel: "Annuler les modifications et fermer",
+			tipRows: "Lignes",
+			tipColumns: "Colonnes",
+			tipOrderByName: "trié par nom, de A à Z",
+			tipOrderByTotalUp: "trié par total, du plus petit au plus grand",
+			tipOrderByTotalDown: "trié par total, du plus grand au plus petit",
+			tipOrderChange: "Cliquer pour changer le tri",
+			tipToggleControls: "Afficher ou masquer les contrôles"
 		},
 		aggregators: {
 			Nombre: tpl.count(frFmtInt),

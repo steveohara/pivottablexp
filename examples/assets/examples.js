@@ -98,6 +98,14 @@ window.PIVOT_SITE = {
       "featured": true
     },
     {
+      "id": "expressions",
+      "title": "Filter with an expression",
+      "summary": "Type a test such as >= 30 and < 50 in a filter box, instead of ticking values. It works on attributes with too many values to list.",
+      "category": "customising",
+      "uses": ["jQuery UI"],
+      "isNew": true
+    },
+    {
       "id": "mps_fr",
       "title": "French interface",
       "summary": "Switch the interface language by loading a translation file and passing a locale.",

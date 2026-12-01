@@ -133,6 +133,56 @@ describe("examples site", () => {
     expect(workflow).toContain("needs: check");
   });
 
+  describe("favicon", () => {
+    // every page of the site: the landing page, the gallery and each example
+    const pages = [
+      "index.html",
+      ...readdirSync(examplesDir)
+        .filter((f) => f.endsWith(".html"))
+        .map((f) => `examples/${f}`),
+    ];
+    const source = readFileSync(join(examplesDir, "assets/favicon.svg"), "utf8").trim();
+    const expected = `<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,${encodeURIComponent(source)}">`;
+    const iconsOf = (html: string) =>
+      html.match(/<link[^>]*\brel="(?:shortcut )?icon"[^>]*>/g) ?? [];
+
+    it("covers every page there is", () => {
+      expect(pages).toHaveLength(site.examples.length + 2); // the examples, the gallery and the landing page
+    });
+
+    it("is embedded in the head of every page, once, and is the one in assets/favicon.svg", () => {
+      for (const file of pages) {
+        const html = readFileSync(join(root, file), "utf8");
+        expect(iconsOf(html), `${file}: run node scripts/examples-site.mjs favicon`).toEqual([
+          expected,
+        ]);
+        const head = html.slice(html.indexOf("<head>"), html.indexOf("</head>"));
+        expect(head, file).toContain(expected);
+      }
+    });
+
+    it("is a data address, so it needs no file, no request and survives a saved copy of the page", () => {
+      expect(expected).not.toMatch(/href="(?!data:)/);
+      expect(expected).not.toContain('"/');
+    });
+
+    it("is a small, plain SVG with a square viewBox and nothing that could run", () => {
+      expect(source.startsWith("<svg")).toBe(true);
+      expect(source).toContain('xmlns="http://www.w3.org/2000/svg"');
+      expect(source).toMatch(/viewBox="0 0 (\d+) \1"/);
+      expect(source.length).toBeLessThan(2000);
+      expect(source).not.toMatch(/<script|<style|on\w+=|href=|<image|<foreignObject/i);
+    });
+
+    it("uses the logo colours of the site header", () => {
+      const siteJs = readFileSync(join(examplesDir, "assets/site.js"), "utf8");
+      for (const colour of ["#5b52f0", "#c026d3"]) {
+        expect(siteJs).toContain(colour);
+        expect(source).toContain(colour);
+      }
+    });
+  });
+
   it("has the landing page and the gallery", () => {
     expect(readFileSync(join(root, "index.html"), "utf8")).toContain('data-page="landing"');
     expect(readFileSync(join(examplesDir, "index.html"), "utf8")).toContain('data-page="gallery"');

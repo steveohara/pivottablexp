@@ -18,8 +18,8 @@
 | `scripts/build.mjs` | The build: Vite library mode, one UMD file per entry plus a minified one, an ES module of the core, and the CSS. |
 | `tests/` | Vitest specs (`*.spec.ts`), run in jsdom. `setup.ts` loads jQuery UI. |
 | `dist/` | Built output, committed. Never edited by hand. |
-| `examples/`, `index.html` | The examples site for GitHub Pages: the landing page, the gallery, 26 example pages. `examples/assets/` holds `examples.js` (the list), `site.js`, `site.css` and `thumbs/` (generated). |
-| `scripts/examples-site.mjs` | `thumbnails`, `check` and `shot` for the examples site, with headless Chrome and a temporary local web server. |
+| `examples/`, `index.html` | The examples site for GitHub Pages: the landing page, the gallery, 27 example pages. `examples/assets/` holds `examples.js` (the list), `site.js`, `site.css` and `thumbs/` (generated). |
+| `scripts/examples-site.mjs` | `thumbnails`, `check` and `shot` for the examples site, with headless Chrome and a temporary local web server, and `favicon`, which embeds `examples/assets/favicon.svg` in every page's `<head>` (no Chrome needed). |
 | `.github/workflows/ci.yml` | Typecheck, lint, format check, tests, build, then fails if `dist/` changed. On `master`, once those pass, its `pages` job publishes `index.html`, `examples/` and `dist/` (only those) to GitHub Pages. |
 | `.kiro/steering/` | These rules: the **source of truth** for every coding agent. `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `opencode.json` and `.github/copilot-instructions.md` only point here. When a steering file is added, renamed or removed, update both lists in `AGENTS.md` (`tests/agent-instructions.spec.ts` checks). |
 

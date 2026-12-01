@@ -55,7 +55,18 @@
 			filterResults: "Filter værdier",
 			totals: "I alt",
 			vs: "vs",
-			by: "af"
+			by: "af",
+			tipSelectAll: "Markér alle viste værdier",
+			tipSelectNone: "Fjern markeringen fra alle viste værdier",
+			tipApply: "Anvend filteret og luk",
+			tipCancel: "Kassér ændringerne og luk",
+			tipRows: "Rækker",
+			tipColumns: "Kolonner",
+			tipOrderByName: "sorteret efter navn, A til Å",
+			tipOrderByTotalUp: "sorteret efter total, lav til høj",
+			tipOrderByTotalDown: "sorteret efter total, høj til lav",
+			tipOrderChange: "Klik for at ændre rækkefølgen",
+			tipToggleControls: "Vis/skjul kontrollerne"
 		},
 		aggregators: {
 			Antal: tpl.count(t),

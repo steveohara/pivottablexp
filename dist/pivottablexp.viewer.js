@@ -105,7 +105,7 @@
 		});
 	}
 	function pivotViewer(el, input, inputOpts = {}) {
-		var _opts$state;
+		var _opts$state, _locales$opts$locale;
 		const defaultKeys = {
 			save: "s",
 			reset: "r",
@@ -115,6 +115,7 @@
 			storageKey: defaultStorageKey(),
 			state: null,
 			fileName: null,
+			locale: "en",
 			linkLabels: true,
 			fitToWindow: true,
 			pivotUI: {},
@@ -165,9 +166,11 @@
 			}
 		};
 		let uiVisible = uiOpts.showUI !== false;
+		const { locales } = jquery.default.pivotUtilities;
+		const strings = jquery.default.extend({}, locales.en.localeStrings, (_locales$opts$locale = locales[opts.locale]) === null || _locales$opts$locale === void 0 ? void 0 : _locales$opts$locale.localeStrings, opts.pivotUI.localeStrings);
 		const arrow = (0, jquery.default)("<div>", {
 			class: "pvtToggleUI",
-			title: "Show/hide the controls"
+			title: strings.tipToggleControls
 		}).appendTo("body");
 		const toggle = () => {
 			uiVisible = !uiVisible;
@@ -205,7 +208,7 @@
 		el.on("click", ".pvtTriangle", () => {
 			setTimeout(keepFilterBoxesVisible, 0);
 		});
-		el.pivotUI(input, uiOpts);
+		el.pivotUI(input, uiOpts, false, opts.locale);
 		if (opts.linkLabels) linkify(el.find(".pvtCheckContainer span.value"));
 		fit();
 		el.data("pivotViewer", actions);

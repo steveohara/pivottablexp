@@ -140,6 +140,18 @@ table.pvtTable tbody tr td {
   margin-left: 3px;
 }
 
+.pvtFilterBox .pvtExpressionBox {
+  margin: 10px auto;
+}
+.pvtFilterBox .pvtExpressionLabel {
+  display: block;
+  margin-bottom: 3px;
+}
+.pvtFilterBox .pvtExpressionError {
+  margin: 3px 10px 0;
+  font-size: 12px;
+}
+
 .pvtCheckContainer {
   text-align: left;
   font-size: 14px;

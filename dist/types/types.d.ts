@@ -39,8 +39,34 @@ export interface LocaleStrings {
     selectNone: string;
     tooMany: string;
     filterResults: string;
+    /** The label of the box in which a filter expression is typed */
+    expression: string;
+    /** An example shown in the empty expression box */
+    expressionPlaceholder: string;
     apply: string;
     cancel: string;
+    /** Tooltip of Select All, in a filter box */
+    tipSelectAll: string;
+    /** Tooltip of Select None, in a filter box */
+    tipSelectNone: string;
+    /** Tooltip of Apply, in a filter box */
+    tipApply: string;
+    /** Tooltip of Cancel, in a filter box */
+    tipCancel: string;
+    /** The first words of the tooltip of the row sort arrow ("Rows: sorted by name, A to Z") */
+    tipRows: string;
+    /** The first words of the tooltip of the column sort arrow */
+    tipColumns: string;
+    /** What follows "Rows: " while the labels are sorted by name */
+    tipOrderByName: string;
+    /** What follows "Rows: " while sorted by the totals, smallest first */
+    tipOrderByTotalUp: string;
+    /** What follows "Rows: " while sorted by the totals, largest first */
+    tipOrderByTotalDown: string;
+    /** The second line of the tooltip of a sort arrow */
+    tipOrderChange: string;
+    /** Tooltip of the arrow that shows or hides the controls (the viewer) */
+    tipToggleControls: string;
     /** for the table renderer */
     totals: string;
     /** for the gchart renderer */
@@ -88,6 +114,13 @@ export interface PivotUIState {
     colOrder?: Order;
     exclusions?: Record<string, Value[]>;
     inclusions?: Record<string, Value[]>;
+    /**
+     * Filter expressions by attribute name, for example `{ Age: ">= 30 and < 50" }`. A record is only
+     * shown when its value passes the expression. While an attribute has one, its ticked values are
+     * switched off in the filter box (and ignored), and count again when the expression is cleared.
+     * Default: none.
+     */
+    expressions?: Record<string, string>;
     aggregatorName?: string;
     rendererName?: string;
 }

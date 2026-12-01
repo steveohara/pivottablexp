@@ -34,6 +34,7 @@ Thanks to Nicolas Kruchten, Datacratic and the other contributors to PivotTable.
 * **jQuery 4 ready.** The code no longer uses `.bind()`, `$.isFunction`, `$.isArray` or `$.isNumeric`, which jQuery 4 removed. jQuery is now a peer dependency (`>=1.9`) rather than a dependency.
 * **New features.** `sortAttributes` and `storageKey` options for `pivotUI()`, and a new `pivotViewer()` plugin that remembers the state of the table, saves a page with its state embedded, adds keyboard shortcuts and fits the table to the window. See [`pivotUI()`](#pivotui) and [`pivotViewer()`](#pivotviewer).
 * **An optional modern look.** `dist/pivottablexp.modern.css` restyles the interface, the table and the charts, with a dark theme, tokens you can change and a few modern touches. It is a separate file: pages that do not include it look as they always did. See [The modern look](#the-modern-look).
+* **Filter by expression.** Type a test such as `>= 30 and < 50` or `starts with a` in a filter box instead of ticking values one at a time. See [Filtering with an expression](#filtering-with-an-expression).
 * **A keyboard-friendly filter box.** The arrow beside an attribute is now a button you can Tab to, and the filter box closes with Esc. See [The filter box and the keyboard](#the-filter-box-and-the-keyboard).
 * **Changes to `dist/`.** The core also ships as an ES module (`pivottablexp.mjs`). New files are `pivottablexp.viewer.js`, `pivottablexp.viewer.css`, `pivottablexp.modern.css` and `types/`. The test bundle `pivot_spec.js` is no longer built. The locale sources moved from `locales/` to `src/locales/`, and the stylesheets from `dist/` to `src/css/`.
 * **Small behaviour changes.** The built-in aggregators keep their state private, so code that read a field such as `.count` or `.sum` from an aggregator needs changing. The filter checkboxes are set with the `checked` property rather than the attribute.
@@ -48,7 +49,7 @@ The animation above is based on the [Canadian Parliament 2012 dataset example](h
 
 ## Where are the demos/examples?
 
-The [live examples](https://steveohara.github.io/pivottablexp/) are published from the [`examples`](examples) folder, which is a small site: a landing page (`index.html` at the root of the repository), a searchable gallery with a thumbnail for each example (`examples/index.html`), and 26 example pages. Each page shows a live demo and the code that built it, in a light or dark theme (it follows your system, with a switch in the header). They all use the files in `dist/`, so they run PivotTableXP.
+The [live examples](https://steveohara.github.io/pivottablexp/) are published from the [`examples`](examples) folder, which is a small site: a landing page (`index.html` at the root of the repository), a searchable gallery with a thumbnail for each example (`examples/index.html`), and 27 example pages. Each page shows a live demo and the code that built it, in a light or dark theme (it follows your system, with a switch in the header). They all use the files in `dist/`, so they run PivotTableXP.
 
 To look at them locally, run `npm run serve` (see [How can I build the code and run the tests?](#how-can-i-build-the-code-and-run-the-tests)). The pages need an internet connection, because they load jQuery and the chart libraries from a CDN. Start with `examples/viewer.html`, which shows the features that are new in PivotTableXP.
 
@@ -67,6 +68,7 @@ The built files are served from the same site (for example `/dist/pivottablexp.m
 ### Adding or changing an example
 
 * Copy an existing page in `examples/`. Keep the three shared lines at the top of its `<head>` (`assets/site.css`, `assets/examples.js`, `assets/site.js`), with `site.js` before jQuery, and the two library stylesheets (`../dist/pivottablexp.css`, then `../dist/pivottablexp.modern.css`). The look of the widget is never written into a page or into `site.css`: it belongs in `src/css/pivottablexp.modern.css`. The page needs only its demo (an element such as `<div id="output">`) and its own `<script>`. The header, the intro, the code listing and the previous and next links are built for you.
+* Run `node scripts/examples-site.mjs favicon`. It embeds the site icon (`examples/assets/favicon.svg`, the same logo as the header) in the `<head>` of every page, under the `<title>`, as a `data:` address, so a page has its icon without an extra file or request, even when opened from disk or saved. It changes only the pages that need it, so it is safe to run again. A test fails if a page is missing it, or has an icon that differs from `favicon.svg`. To change the icon, edit `favicon.svg` and run the command.
 * Add an entry to `examples/assets/examples.js` (title, summary, category and the libraries it uses). The order of that list is the order of the previous and next links.
 * Retake the thumbnails and check the pages: `node scripts/examples-site.mjs thumbnails <id>` and `node scripts/examples-site.mjs check <id>`. These need Chrome (set `CHROME` to its path if it is not found) and use a temporary local web server.
 * `node scripts/examples-site.mjs shot /examples/<id>.html out.png 1280 900 dark` takes a screenshot of one page, in the `light` or `dark` theme.
@@ -241,7 +243,8 @@ See the wiki for [full parameter documentation](https://github.com/nicolaskrucht
 Two additional `pivotUI()` options (not in PivotTable.js):
 
 * `sortAttributes: true` sorts the attribute names, so the dropdowns for aggregator inputs are in alphabetical order rather than in the order of the first record.
-* `storageKey: "some key"` saves the UI state (rows, cols, vals, filters, renderer, aggregator and sort orders) to `localStorage` on every refresh and restores it on the next call. Saved state wins over the options passed in. `$.pivotUtilities.clearSavedState(key)` forgets it.
+* `expressions: {Age: ">= 30 and < 50"}` starts with filter expressions already applied, by attribute name. The default is none. See [Filtering with an expression](#filtering-with-an-expression). An expression that cannot be read, or that names an attribute the data does not have, is reported to the console and ignored.
+* `storageKey: "some key"` saves the UI state (rows, cols, vals, filters, expressions, renderer, aggregator and sort orders) to `localStorage` on every refresh and restores it on the next call. Saved state wins over the options passed in. `$.pivotUtilities.clearSavedState(key)` forgets it.
 
 ### The filter box and the keyboard
 
@@ -251,10 +254,134 @@ The filter box (the popup that opens from the arrow beside an attribute) works f
 |---|---|
 | Tab to the arrow, then `Enter` or `Space` | Opens the filter box and moves the focus to its search box (or its first checkbox). |
 | `Esc` | Closes the box and undoes any change that was not applied. It works wherever the focus is, and when several boxes are open it closes the newest first. |
-| `Enter` in the search box or on a checkbox | Applies the filter and closes the box. |
+| A click or tap outside the box | Does the same as `Esc`: closes every open box and undoes what was not applied. Pressing inside a box, or on the arrow that opened it, does nothing. Pressing another attribute's arrow closes the first box and opens that one. Only the main button counts, so a right click does not close it. |
+| `Enter` in the search box, the expression box or on a checkbox | Applies the filter and closes the box. An expression that cannot be read keeps the box open and says why. |
 | `Enter` or `Space` on a button | Presses that button, as usual (Apply, Cancel, Select All, Select None). |
 
-When the box closes, the focus goes back to the arrow, but only if it was inside the box, so the box never takes the focus from something else. Opened with the mouse or a touch, the box takes the focus itself (not the search box, so a phone's on-screen keyboard does not pop up), which is what lets `Esc` work straight away. The arrow is a `role="button"` with an `aria-label`, and the box is a `role="dialog"`. Clicking elsewhere does not close the box, as before.
+When the box closes, the focus goes back to the arrow, but only if it was inside the box, so the box never takes the focus from something else. (After a click outside it stays where the click put it.) Opened with the mouse or a touch, the box takes the focus itself (not the search box, so a phone's on-screen keyboard does not pop up), which is what lets `Esc` work straight away. The arrow is a `role="button"` with an `aria-label`, and the box is a `role="dialog"`. To keep what you changed, use Apply (or `Enter`) before clicking away. A click outside never applies.
+
+### Tooltips
+
+The buttons and icons of the interface have tooltips (the `title` attribute), and they are translated like the rest of the interface. Each one is a locale string, so a translation file (`pivottablexp.fr.js` and so on) supplies it, a locale without it shows the English text, and you can change any of them with the `localeStrings` option of `pivotUI()`.
+
+| Control | Locale string | English tooltip |
+|---|---|---|
+| The arrow beside an attribute | `filterResults` (with the attribute name) | `Filter values: Age` |
+| Select All, in a filter box | `tipSelectAll` | `Tick all the values shown in the list` |
+| Select None | `tipSelectNone` | `Untick all the values shown in the list` |
+| Apply | `tipApply` | `Apply the filter and close` |
+| Cancel | `tipCancel` | `Discard the changes and close` |
+| The sort arrow of the rows or the columns | `tipRows` or `tipColumns`, then one of `tipOrderByName`, `tipOrderByTotalUp` and `tipOrderByTotalDown`, then `tipOrderChange` | `Rows: sorted by name, A to Z` and, on a second line, `Click to change the order`. It follows the order as it changes. |
+| The arrow that shows or hides the controls ([`pivotViewer()`](#pivotviewer)) | `tipToggleControls` | `Show/hide the controls` |
+
+The arrow beside an attribute and the sort arrows have the same text as their accessible name (`aria-label`), since a symbol alone says nothing to a screen reader. The tooltips of the translations in `src/locales/` were written for this change and have not been checked by native speakers, so corrections are welcome.
+
+```javascript
+$("#output").pivotUI(data, {
+    localeStrings: {tipApply: "Filter now", tipRows: "Down the side"}
+});
+```
+
+### Filtering with an expression
+
+Each filter box has an **Expression** box under the list of values ([demo](examples/expressions.html)). Type a test, press `Enter` or Apply, and only the records whose value for that attribute passes it are shown.
+
+* **It replaces the ticked values while it is there.** As soon as the Expression box has text in it, the list of values, the search box and Select All / Select None are switched off (greyed out and not clickable), and the filter uses the expression alone. The ticks are not lost: they are kept, and saved, and count again once the expression is cleared. An empty expression filters nothing, and switches the ticks back on.
+* **It works without the list.** An attribute with more values than `menuLimit` has no list to tick, but still has the Expression box (with Apply and Cancel).
+* **It shows.** An attribute with an expression is marked as filtered, like one with unticked values, and its expression stays in the box when it is reopened.
+* **A mistake is explained.** An expression that cannot be read keeps the box open, shows what is wrong and where (for example `Expected a value after ">" but found nothing at the end`), and applies nothing. Esc, Cancel or a click outside the box drops what was typed and keeps the expression that was last applied (and the ticks go back to being on or off to match it).
+* **It is one attribute at a time.** An expression tests the value of the attribute whose box it is typed in. It cannot refer to another attribute.
+
+#### The tests
+
+Every test is written as an operator followed by a value. Here the value is shown as `5` or `ab`, and the rules for writing values are [below](#writing-values).
+
+| Test | Example | What it lets through |
+|---|---|---|
+| `=` (or `==`) | `= 5`, `= ontario` | Values equal to it. Numbers are compared as numbers, so `5` equals `5.0` and `"5"`. Text is compared ignoring case, so `= ontario` matches `Ontario`. The whole value must match. |
+| `!=` (or `<>`) | `!= 5` | Everything that is not equal, including empty values. |
+| `<`, `<=`, `>`, `>=` | `>= 30`, `< m` | Values in that order. See [ordering](#ordering) below. |
+| `between` _low_ `and` _high_ | `between 30 and 49` | Values from _low_ to _high_, including both. The same as `>= 30 and <= 49`. |
+| `in (` _a_`,` _b_`, ...)` | `in (30, 40, 50)`, `in (Ontario, "New Brunswick")` | Values equal to any one of the list, compared as `=` is. |
+| `contains` | `contains son` | Values that have the text anywhere in them, ignoring case. |
+| `starts with` (or `startswith`) | `starts with A` | Values that begin with the text, ignoring case. |
+| `ends with` (or `endswith`) | `ends with "Jr."` | Values that end with the text, ignoring case. |
+| `~` (or `matches`) | `~ ^ab`, `matches "^(Ont\|Que)"` | Values that match a [regular expression](#regular-expressions). |
+| `is empty` | `is empty` | Missing values (`null` or not present), `""`, and values of only spaces. |
+| `is not empty` | `is not empty` | Everything else. The number `0` is not empty. |
+
+Tests are joined and changed with these. The words are not case sensitive.
+
+| Write | Meaning | Example |
+|---|---|---|
+| `and` (or `&&`) | Both tests must pass. | `>= 30 and < 50` |
+| `or` (or `\|\|`) | Either test passes. | `< 25 or > 60` |
+| `not` (or `!`) | Reverses the test after it. | `not contains son`, `not in (a, b)` |
+| `( )` | Groups tests. | `(starts with A or starts with B) and ends with o` |
+
+`not` is applied first, then `and`, then `or`. So `a or b and c` means `a or (b and c)`. Use brackets when in doubt.
+
+#### Writing values
+
+* A value that is a single word, with no spaces, brackets, commas or quotes, is written as it is: `= Ontario`, `> 30`, `>= -1.5`.
+* A value with spaces, commas, brackets or quotes goes inside quotes, single or double: `= "New Brunswick"`, `in ("a, b", c)`, `contains '(draft)'`. An empty value is `""`.
+* To put the quote character itself inside quotes, put a backslash before it: `= "say \"hi\""`. Any other backslash stays as it is (see regular expressions), and `\\` is one backslash.
+* Whether a value is a number is decided by what it looks like, quoted or not. `= "30"` and `= 30` are the same test.
+* A value written with no operator in front of it (`Ontario` on its own) is an error, and the message suggests `= Ontario`.
+
+#### Ordering
+
+`<`, `<=`, `>` and `>=` (and `between`) work like this:
+
+* **Numbers** are compared as numbers: `> 9` lets `10` through, where a text comparison would not. Numbers held in text (`"10"`) count as numbers.
+* **Text** is compared in natural order, ignoring case, so `> b` lets `C` through and `item9` comes before `item10`.
+* **A number is never ordered against text.** `> 10` does not let `abc` through, and `> b` does not let `5` through.
+* **An empty value is never in order**, so it fails every one of these tests (and `not` of them lets it through). To pick or drop empty values, use `is empty` and `is not empty`.
+* **A sorter set for the attribute is used as it is.** If you gave the attribute a sorter in the `sorters` option (for example `$.pivotUtilities.sortAs(["Jan", "Feb", "Mar"])`), the tests compare with it instead, and text is passed to it as it was typed, so type the value the way the data has it (`> Feb`, not `> feb`).
+
+#### Regular expressions
+
+`~ pattern` and `matches pattern` take a JavaScript [regular expression](https://developer.mozilla.org/docs/Web/JavaScript/Guide/Regular_expressions).
+
+* **It is not anchored.** The pattern can match anywhere in the value, like `contains`. Use `^` and `$` for the start and the end: `~ ^ab` (starts with `ab`), `~ a$` (ends with `a`), `~ ^a.*z$` (starts with `a` and ends with `z`).
+* **It ignores case.** The `i` flag is always on, and there is no way to switch it off or to add other flags.
+* **Quote a pattern that has spaces, brackets or commas,** and the pattern may then use them freely: `~ "^(Ont|Que)"`, `matches "^[M-O]"`, `~ "\d{3}"`. An unquoted pattern ends at the first space or bracket.
+* **Backslashes are kept**, so `"\d+"` is the pattern `\d+` (one or more digits). The only two exceptions are `\"` (or `\'`), which is the quote character, and `\\`, which is one backslash. To match a literal backslash, the pattern needs two, so type four: `~ "\\\\"`.
+* **A pattern that is not valid** (such as `~ "[a"`) is an error: the box stays open and says so.
+* **It tests the text of the value.** A number is tested as its text (`~ ^1` lets `12` and `1.5` through). An empty value is tested as `""`.
+
+#### Examples
+
+| Expression | Attribute | Result |
+|---|---|---|
+| `>= 30 and < 50` | Age | Ages from 30 to 49. |
+| `< 25 or > 60` | Age | Under 25 or over 60. |
+| `in (Ontario, Quebec)` | Province | Just those two. |
+| `not in (Nunavut, Yukon)` | Province | Everything but those two. |
+| `starts with A and not contains son` | Name | Names that start with A, except those with `son` in them. |
+| `ends with "Jr."` | Name | Names ending in `Jr.` |
+| `~ "^(Ont\|Que)"` | Province | Provinces that start with `Ont` or `Que`. |
+| `~ \d` | Code | Codes that contain a digit. |
+| `is not empty and != unknown` | Party | Has a value, and it is not `unknown`. |
+| `> Feb and <= Apr` | Month | With a `sortAs` sorter for months: Mar and Apr. |
+
+#### From code
+
+Set `expressions` in the options of `pivotUI()` to start with some applied, by attribute name. The default is none.
+
+```javascript
+$("#output").pivotUI(data, {
+    expressions: {
+        Age: ">= 30 and < 50",
+        Province: "not in (Nunavut, Yukon)"
+    }
+});
+```
+
+* An expression for an attribute that is hidden (`hiddenFromDragDrop`) still applies, so it can filter without being shown.
+* An expression that cannot be read, is not text, or names an attribute the data does not have is reported to the console and ignored. The table still shows.
+* The expressions in force are in the `expressions` property of the configuration given to `onRefresh`. They are saved with `storageKey` and by [`pivotViewer()`](#pivotviewer), and restored with them.
+* Expressions are text, and nothing is passed to `eval` or `Function`, so an expression cannot run code. The words and the error messages are in English in every locale.
 
 ### `pivotViewer()`
 
@@ -269,6 +396,7 @@ $("#output").pivotViewer(data, {pivotUI: {rows: ["color"], cols: ["shape"]}});
 * `Ctrl/Cmd+R` resets to the initial state, `Ctrl/Cmd+H` (or the arrow at the left edge) shows/hides the controls. Remap them with `keys: {save: "s", reset: "r", toggle: "h"}`, or pass `keys: false` to disable them.
 * The table is sized to fit the browser window (`fitToWindow: false` to disable).
 * Values of the form `<a href="https://...">text</a>` are shown as links; only plain `http(s)` links are converted (`linkLabels: false` to disable).
+* `locale: "fr"` is the language of the interface: it is passed on to `pivotUI()` and translates the tooltip of the arrow that shows or hides the controls. Load the matching `pivottablexp.fr.js` first. The default is `"en"`.
 * Other options: `storageKey`, `state` (initial state, defaults to the embedded one) and `fileName`. Options for `pivotUI()` go in `pivotUI`, and the viewer defaults to `sortAttributes`, `autoSortUnusedAttrs`, `menuLimit: 1500` and `value_z_to_a` sorting.
 
 ## Where is the documentation?

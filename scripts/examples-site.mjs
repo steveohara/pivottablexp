@@ -4,6 +4,8 @@
 //   node scripts/examples-site.mjs check [id ...]        load every page and report errors
 //   node scripts/examples-site.mjs shot <path> <file.png> [width] [height] [light|dark]
 //                                                        screenshot one page (path such as /examples/c3.html)
+//   node scripts/examples-site.mjs favicon               embed examples/assets/favicon.svg in the <head> of every page
+//                                                        (the landing page and each page under examples/), needs no Chrome
 //
 // It serves the repository from a temporary local web server and drives the system Chrome in
 // headless mode, so it needs Chrome (set CHROME to its path if it is not found) and an internet
@@ -14,7 +16,15 @@
 //   SITE_URL=https://steveohara.github.io/pivottablexp node scripts/examples-site.mjs check
 
 import { execFile } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { extname, join, normalize, resolve, sep } from "node:path";
@@ -194,10 +204,53 @@ async function check(origin, ids) {
   return problems;
 }
 
+/**
+ * The icon of the site as the one line every page carries. It is embedded (a data: URI) so that a page
+ * has its icon when opened from a file, offline, or saved, and the browser makes no extra request.
+ */
+export function faviconLink() {
+  const svg = readFileSync(join(root, "examples/assets/favicon.svg"), "utf8").trim();
+  return `<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,${encodeURIComponent(svg)}">`;
+}
+
+/** Puts faviconLink() under the <title> of each page, or replaces the one that is there. Returns the pages changed. */
+function embedFavicon() {
+  const pages = [
+    "index.html",
+    ...readdirSync(join(root, "examples"))
+      .filter((f) => f.endsWith(".html"))
+      .map((f) => `examples/${f}`),
+  ];
+  const link = faviconLink();
+  const changed = [];
+  for (const page of pages) {
+    const file = join(root, page);
+    const html = readFileSync(file, "utf8");
+    const withoutOld = html.replace(/^[ \t]*<link rel="icon"[^>]*>\r?\n/m, "");
+    const title = /^([ \t]*)<title>[^\n]*<\/title>(\r?\n)/m.exec(withoutOld);
+    if (!title) throw new Error(`${page} has no <title> line to put the icon under`);
+    const at = title.index + title[0].length;
+    const next = `${withoutOld.slice(0, at)}${title[1]}${link}${title[2]}${withoutOld.slice(at)}`;
+    if (next !== html) {
+      writeFileSync(file, next);
+      changed.push(page);
+    }
+  }
+  console.log(
+    changed.length
+      ? `embedded the icon in ${changed.length} of ${pages.length} pages`
+      : `all ${pages.length} pages already have it`,
+  );
+}
+
 const [command, ...only] = process.argv.slice(2);
+if (command === "favicon") {
+  embedFavicon();
+  process.exit(0);
+}
 if (!["thumbnails", "check", "shot"].includes(command)) {
   console.error(
-    "Usage: node scripts/examples-site.mjs thumbnails|check [id ...]  or  shot <path> <file.png> [width] [height] [light|dark]",
+    "Usage: node scripts/examples-site.mjs thumbnails|check [id ...]  or  shot <path> <file.png> [width] [height] [light|dark]  or  favicon",
   );
   process.exit(2);
 }
