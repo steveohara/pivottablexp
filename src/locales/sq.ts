@@ -42,6 +42,7 @@ $.pivotUtilities.locales.sq = {
     tipToggleControls: "Shfaq/fshih kontrollet",
     tipRowTotals: "Shfaq vetëm rreshtat që totali i tyre plotëson shprehjen",
     tipColumnFilter: "Shfaq vetëm rreshtat që vlera e tyre në këtë kolonë plotëson shprehjen",
+    tipExport: "Shkarko tabelën siç shfaqet, me filtrat aktuale",
   },
 
   aggregators: {

@@ -356,6 +356,18 @@
     }
   }
 
+  /* the buttons that download the table (the exportFormats option), under the renderer menu */
+  .pvtUi .pvtExport {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 6px;
+
+    button {
+      padding: 2px 10px;
+    }
+  }
+
   /* ---------- The arrows in the column headers ---------- */
 
   /* an arrow in each column header, and in the Totals header, opens the same filter box, for the values

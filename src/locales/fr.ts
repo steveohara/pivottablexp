@@ -45,6 +45,7 @@ $.pivotUtilities.locales.fr = {
     tipRowTotals: "Afficher uniquement les lignes dont le total respecte l'expression",
     tipColumnFilter:
       "Afficher uniquement les lignes dont la valeur dans cette colonne respecte l'expression",
+    tipExport: "Télécharger le tableau tel qu'il est affiché, avec les filtres actuels",
   },
 
   aggregators: {

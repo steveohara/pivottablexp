@@ -51,5 +51,7 @@ If you cannot do one of these, say which one and why. Do not claim done.
 - `ui.ts` (the filter boxes and drag and drop), `viewer.ts`, the renderer plugins (`c3`, `d3`, `gchart`, `plotly`, `export`) and
   the locales have no automated tests of their own beyond what `tests/pivot.spec.ts` exercises. When you work on one of these
   areas, add the matching tests as part of the change.
-- The Google Charts renderer has never been run in this repository's checks (it needs Google's loader).
+- The Google Charts renderer is not in the automated checks (it needs Google's loader). It was last checked by hand in headless Chrome
+  with `examples/gchart.html`, which must use `google.charts.load` from `https://www.gstatic.com/charts/loader.js`. The old
+  `www.google.com/jsapi` and `google.load` no longer work.
 - Nothing has been tried in Safari or Firefox by an agent.

@@ -1,3 +1,4 @@
+import type { ExportFormat } from "./export";
 import type { PivotData } from "./pivotdata";
 
 /**
@@ -90,6 +91,8 @@ export interface LocaleStrings {
   tipRowTotals: string;
   /** Tooltip of the arrow in a column header that filters the rows by the values of that column */
   tipColumnFilter: string;
+  /** Tooltip of the buttons that download the table as a CSV or Excel file (followed by the format) */
+  tipExport: string;
   /** for the table renderer */
   totals: string;
   /** for the gchart renderer */
@@ -191,6 +194,14 @@ export interface PivotUIOptions extends PivotUIState, PivotDataOptions {
   sortAttributes?: boolean;
   /** Save the UI state to localStorage under this key, and restore it from there */
   storageKey?: string | null;
+  /**
+   * Buttons that download what the table shows (the rows and columns left after the filters, in their
+   * order, with the totals) as a file: `"csv"` and/or `"xlsx"`. The Excel button only appears while
+   * SheetJS (the global `XLSX`) is loaded. Default: `[]` (no buttons).
+   */
+  exportFormats?: ExportFormat[];
+  /** The name of the downloaded file, without its extension. Default: `"pivot"` */
+  exportFileName?: string;
   onRefresh?: ((config: PivotUIOptions) => void) | null;
   showUI?: boolean;
   /** For backwards compatibility, the same as inclusions */

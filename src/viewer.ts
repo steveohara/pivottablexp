@@ -10,6 +10,7 @@
  *     Ctrl/Cmd+H shows/hides the controls
  *   - a clickable arrow that shows/hides the controls
  *   - the rendered table is sized to fit the browser window
+ *   - buttons that download the table as shown, as CSV and (when SheetJS is loaded) Excel
  *   - values of the form <a href="https://...">text</a> are shown as links
  *
  * The state embedded in a saved page lives in a
@@ -193,6 +194,8 @@ function pivotViewer(el: JQuery, input: PivotInput, inputOpts: PivotViewerOption
     autoSortUnusedAttrs: true,
     unusedAttrsVertical: false,
     menuLimit: 2000,
+    exportFormats: ["csv", "xlsx"],
+    exportFileName: document.title || "pivot",
     ...opts.pivotUI,
     // state saved by the viewer is applied on top of this by pivotUI
     ...(opts.state ?? readEmbeddedState()),

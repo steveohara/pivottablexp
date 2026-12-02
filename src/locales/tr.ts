@@ -46,6 +46,7 @@ $.pivotUtilities.locales.tr = {
     tipToggleControls: "Denetimleri göster/gizle",
     tipRowTotals: "Yalnızca toplamı ifadeyi sağlayan satırları göster",
     tipColumnFilter: "Yalnızca bu sütundaki değeri ifadeyi sağlayan satırları göster",
+    tipExport: "Tabloyu görüntülendiği gibi, geçerli filtrelerle indir",
   },
 
   aggregators: {

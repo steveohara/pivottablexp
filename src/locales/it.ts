@@ -45,6 +45,7 @@ $.pivotUtilities.locales.it = {
     tipToggleControls: "Mostra o nascondi i controlli",
     tipRowTotals: "Mostra solo le righe il cui totale soddisfa l'espressione",
     tipColumnFilter: "Mostra solo le righe il cui valore in questa colonna soddisfa l'espressione",
+    tipExport: "Scarica la tabella così come è mostrata, con i filtri attuali",
   },
 
   aggregators: {

@@ -1,4 +1,5 @@
 import $ from "jquery";
+import { exportGrid, getXlsx, pivotGrid, type ExportFormat } from "./export";
 import { parseExpression, type ValuePredicate } from "./expression";
 import { locales } from "./locales";
 import { flatten, PivotData } from "./pivotdata";
@@ -676,6 +677,8 @@ function pivotUI(
     autoSortUnusedAttrs: false,
     sortAttributes: false,
     storageKey: null,
+    exportFormats: [],
+    exportFileName: "pivot",
     onRefresh: null,
     showUI: true,
     filter: () => true,
@@ -732,6 +735,8 @@ function pivotUI(
     let rowTotals = readRowTotals(opts);
     // the filters on the columns of the table, by the label of the column (a header's arrow changes its own)
     const columnFilters = readColumnExpressions(opts);
+    // the data of the table that was last drawn, which is what the export buttons save
+    let shownData: PivotData | null = null;
     // the columns as the last table showed them, in order. The leaf headers of the table are these.
     let shownColKeys: Key[] = [];
     // the column whose arrow had the focus when its filter was applied: the table is drawn again, so
@@ -901,6 +906,43 @@ function pivotUI(
       );
     });
 
+    // The buttons that download what the table shows. The Excel one is only there while SheetJS is loaded,
+    // which is looked at again with each table, so it does not matter when the script was loaded.
+    const exportButtons = new Map<ExportFormat, JQuery>();
+    for (const format of new Set(opts.exportFormats)) {
+      if (format !== "csv" && format !== "xlsx") continue;
+      const label = format === "csv" ? "CSV" : "Excel";
+      const name = `${opts.localeStrings.tipExport}: ${label}`;
+      exportButtons.set(
+        format,
+        $("<button>")
+          .attr({ type: "button", title: name, "aria-label": name })
+          .addClass("pvtExportButton")
+          .text(label)
+          .on("click", () => {
+            if (!shownData) return;
+            const { rowTotals: withRowTotals, colTotals: withColTotals } =
+              opts.rendererOptions?.table ?? {};
+            exportGrid(
+              pivotGrid(shownData, {
+                rowTotals: withRowTotals,
+                colTotals: withColTotals,
+                totalsLabel: totalsName,
+              }),
+              format,
+              opts.exportFileName,
+            );
+          }),
+      );
+    }
+    const updateExportButtons = () => exportButtons.get("xlsx")?.prop("hidden", !getXlsx());
+    if (exportButtons.size > 0) {
+      const exportBar = $("<div>").addClass("pvtExport");
+      for (const button of exportButtons.values()) exportBar.append(button);
+      rendererControl.append(exportBar);
+      updateExportButtons();
+    }
+
     // An arrow in the header of each column, drawn after each table. A button with no text of its own
     // (the arrow is drawn by the stylesheet), so copying the table does not copy the arrows.
     const decorateColumns = () => {
@@ -1027,7 +1069,9 @@ function pivotUI(
       const draw = opts.renderers[renderer.val() as string];
       // noted as the table is drawn, so that the arrows in its headers know which column is which
       shownColKeys = [];
+      shownData = null;
       subopts.renderer = (pivotData, rendererOptions) => {
+        shownData = pivotData;
         if (opts.showUI && pivotData.colAttrs.length > 0)
           shownColKeys = [...pivotData.getColKeys()];
         return draw(pivotData, rendererOptions);
@@ -1116,6 +1160,7 @@ function pivotUI(
       }
 
       pivotTable.pivot(materializedInput, subopts);
+      updateExportButtons();
       decorateColumns();
       decorateTotals();
       refocusColumn = null;

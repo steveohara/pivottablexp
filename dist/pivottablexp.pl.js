@@ -70,7 +70,8 @@
 			tipOrderChange: "Kliknij, aby zmienić kolejność",
 			tipToggleControls: "Pokaż/ukryj kontrolki",
 			tipRowTotals: "Pokaż tylko wiersze, których suma spełnia wyrażenie",
-			tipColumnFilter: "Pokaż tylko wiersze, których wartość w tej kolumnie spełnia wyrażenie"
+			tipColumnFilter: "Pokaż tylko wiersze, których wartość w tej kolumnie spełnia wyrażenie",
+			tipExport: "Pobierz tabelę tak, jak jest wyświetlana, z bieżącymi filtrami"
 		},
 		aggregators: {
 			Liczba: tpl.count(plFmtInt),

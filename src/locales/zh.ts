@@ -46,6 +46,7 @@ $.pivotUtilities.locales.zh = {
     tipToggleControls: "显示/隐藏控件",
     tipRowTotals: "仅显示合计满足表达式的行",
     tipColumnFilter: "仅显示此列中的值满足表达式的行",
+    tipExport: "按当前显示的样子下载表格，包含当前筛选条件",
   },
 
   aggregators: {

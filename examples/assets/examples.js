@@ -158,6 +158,14 @@ window.PIVOT_SITE = {
       "uses": ["jQuery UI"]
     },
     {
+      "id": "export",
+      "title": "Download as CSV or Excel",
+      "summary": "Buttons under the renderer menu save the table as it is shown, with its filters, as a CSV file or, with SheetJS loaded, an Excel workbook.",
+      "category": "renderers",
+      "uses": ["jQuery UI", "SheetJS"],
+      "isNew": true
+    },
+    {
       "id": "save_restore",
       "title": "Save and restore in a cookie",
       "summary": "Store the whole configuration, then bring it back by passing it to pivotUI() with overwrite on.",

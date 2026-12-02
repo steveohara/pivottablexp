@@ -8,7 +8,7 @@
         <link rel="stylesheet" href="assets/site.css">
         <script src="assets/examples.js"></script>
         <script src="assets/site.js"></script>
-        <script type="text/javascript" src="https://www.google.com/jsapi"></script>
+        <script type="text/javascript" src="https://www.gstatic.com/charts/loader.js"></script>
 
         <!-- external libs from cdnjs -->
         <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
@@ -26,10 +26,11 @@
     </head>
     <body>
         <script type="text/javascript">
-    // This example adds Google Chart renderers.
+    // This example adds Google Chart renderers. The charts library is loaded
+    // by Google's loader, and the table is drawn once it is ready.
 
-    google.load("visualization", "1", {packages:["corechart", "charteditor"]});
-    $(function(){
+    google.charts.load("current", {packages: ["corechart", "charteditor"]});
+    google.charts.setOnLoadCallback(function(){
         var derivers = $.pivotUtilities.derivers;
         var renderers = $.extend($.pivotUtilities.renderers,
             $.pivotUtilities.gchart_renderers);
@@ -47,7 +48,7 @@
                 rendererName: "Area Chart"
             });
         });
-     });
+    });
         </script>
 
         <div id="output"></div>

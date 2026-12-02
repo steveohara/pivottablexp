@@ -27,6 +27,7 @@ export const enLocaleStrings: LocaleStrings = {
   tipToggleControls: "Show/hide the controls",
   tipRowTotals: "Show only the rows whose total passes the expression",
   tipColumnFilter: "Show only the rows whose value in this column passes the expression",
+  tipExport: "Download the table as it is shown, with the current filters",
   totals: "Totals", // for table renderer
   vs: "vs", // for gchart renderer
   by: "by", // for gchart renderer

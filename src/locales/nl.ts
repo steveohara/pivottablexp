@@ -42,6 +42,7 @@ $.pivotUtilities.locales.nl = {
     tipToggleControls: "Besturing tonen/verbergen",
     tipRowTotals: "Alleen rijen tonen waarvan het totaal aan de expressie voldoet",
     tipColumnFilter: "Alleen rijen tonen waarvan de waarde in deze kolom aan de expressie voldoet",
+    tipExport: "De tabel downloaden zoals getoond, met de huidige filters",
   },
 
   aggregators: {

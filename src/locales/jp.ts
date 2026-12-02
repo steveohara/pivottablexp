@@ -44,6 +44,7 @@ $.pivotUtilities.locales.ja = {
     tipToggleControls: "コントロールの表示/非表示",
     tipRowTotals: "合計が式に一致する行のみ表示します",
     tipColumnFilter: "この列の値が式に一致する行のみ表示します",
+    tipExport: "現在のフィルターを適用した、表示どおりの表をダウンロードします",
   },
 
   aggregators: {

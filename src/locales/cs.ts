@@ -44,6 +44,7 @@ $.pivotUtilities.locales.cs = {
     tipToggleControls: "Zobrazit/skrýt ovládací prvky",
     tipRowTotals: "Zobrazit jen řádky, jejichž celková hodnota splňuje výraz",
     tipColumnFilter: "Zobrazit jen řádky, jejichž hodnota v tomto sloupci splňuje výraz",
+    tipExport: "Stáhnout tabulku tak, jak je zobrazena, s aktuálními filtry",
   },
 
   aggregators: {

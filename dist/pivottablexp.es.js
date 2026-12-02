@@ -70,7 +70,8 @@
 			tipOrderChange: "Haga clic para cambiar el orden",
 			tipToggleControls: "Mostrar u ocultar los controles",
 			tipRowTotals: "Mostrar solo las filas cuyo total cumple la expresión",
-			tipColumnFilter: "Mostrar solo las filas cuyo valor en esta columna cumple la expresión"
+			tipColumnFilter: "Mostrar solo las filas cuyo valor en esta columna cumple la expresión",
+			tipExport: "Descargar la tabla tal como se muestra, con los filtros actuales"
 		},
 		aggregators: {
 			Cuenta: tpl.count(frFmtInt),

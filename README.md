@@ -49,7 +49,7 @@ The animation above is based on the [Canadian Parliament 2012 dataset example](e
 
 ## Where are the demos/examples?
 
-The [live examples](https://steveohara.github.io/pivottablexp/) are published from the [`examples`](examples) folder, which is a small site: a landing page (`index.html` at the root of the repository), a searchable gallery with a thumbnail for each example (`examples/index.html`), and 27 example pages. Each page shows a live demo and the code that built it, in a light or dark theme (it follows your system, with a switch in the header). They all use the files in `dist/`, so they run PivotTableXP.
+The [live examples](https://steveohara.github.io/pivottablexp/) are published from the [`examples`](examples) folder, which is a small site: a landing page (`index.html` at the root of the repository), a searchable gallery with a thumbnail for each example (`examples/index.html`), and 28 example pages. Each page shows a live demo and the code that built it, in a light or dark theme (it follows your system, with a switch in the header). They all use the files in `dist/`, so they run PivotTableXP.
 
 To look at them locally, run `npm run serve` (see [How can I build the code and run the tests?](#how-can-i-build-the-code-and-run-the-tests)). The pages need an internet connection, because they load jQuery and the chart libraries from a CDN. Start with `examples/viewer.html`, which shows the features that are new in PivotTableXP.
 
@@ -247,6 +247,7 @@ Two additional `pivotUI()` options (not in PivotTable.js):
 * `expressions: {Age: ">= 30 and < 50"}` starts with filter expressions already applied, by attribute name. The default is none. See [Filtering with an expression](#filtering-with-an-expression). An expression that cannot be read, or that names an attribute the data does not have, is reported to the console and ignored.
 * `rowTotalsExpression: ">= 100"` starts with the rows filtered by the value of the Totals column. The default is `""` (no filter). See [Filtering the rows by their total](#filtering-the-rows-by-their-total).
 * `columnExpressions: {Q1: ">= 3"}` starts with the rows filtered by the value in a column, by the label of the column. The default is none. See [Filtering the rows by a column](#filtering-the-rows-by-a-column). An expression that cannot be read is reported to the console and ignored.
+* `exportFormats: ["csv", "xlsx"]` adds buttons that download the table as it is shown, as a CSV or an Excel file. The default is `[]` (no buttons), and `exportFileName` is the name of the file (default `"pivot"`). See [Downloading the table as CSV or Excel](#downloading-the-table-as-csv-or-excel).
 * `storageKey: "some key"` saves the UI state (rows, cols, vals, filters, expressions, the Totals filter, the column filters, renderer, aggregator and sort orders) to `localStorage` on every refresh and restores it on the next call. Saved state wins over the options passed in. `$.pivotUtilities.clearSavedState(key)` forgets it.
 
 ### The filter box and the keyboard
@@ -278,6 +279,7 @@ The buttons and icons of the interface have tooltips (the `title` attribute), an
 | The arrow in the Totals header, and the text box inside its box | `tipRowTotals` (its label is `totals`, as in the table). While a filter is on, the arrow's tooltip ends with the expression in brackets. It is also the arrow's `aria-label`. | `Show only the rows whose total passes the expression` |
 | The arrow in a column header | `tipColumnFilter`, then the label of the column, and the expression in brackets while a filter is on. It is also the arrow's `aria-label`. | `Show only the rows whose value in this column passes the expression: Q1` |
 | The arrow that shows or hides the controls ([`pivotViewer()`](#pivotviewer)) | `tipToggleControls` | `Show/hide the controls` |
+| The CSV and Excel buttons ([download](#downloading-the-table-as-csv-or-excel)) | `tipExport`, then `: CSV` or `: Excel`. It is also the button's `aria-label`. | `Download the table as it is shown, with the current filters: CSV` |
 
 The arrow beside an attribute and the sort arrows have the same text as their accessible name (`aria-label`), since a symbol alone says nothing to a screen reader. The tooltips of the translations in `src/locales/` were written for this change and have not been checked by native speakers, so corrections are welcome.
 
@@ -434,6 +436,39 @@ $("#output").pivotUI(data, {
 });
 ```
 
+### Downloading the table as CSV or Excel
+
+Set `exportFormats` and buttons appear under the renderer menu ([demo](examples/export.html)). One press downloads what the table shows, as a file ([`pivotViewer()`](#pivotviewer) turns them on for you):
+
+```javascript
+$("#output").pivotUI(data, {
+    rows: ["Province"],
+    cols: ["Party"],
+    exportFormats: ["csv", "xlsx"],   // either one, or both. The default is [] (no buttons)
+    exportFileName: "mps"             // saved as mps.csv or mps.xlsx. The default is "pivot"
+});
+```
+
+* **Only what is shown.** The file has the rows and columns that are left after every filter (ticked values, expressions, the Totals filter and the column filters), in the order the table has them, with the totals. A record that a filter leaves out is not in it, and the records themselves are never in it, only the table made from them. It is the same whichever renderer is chosen: with a chart selected, the file holds the table the chart is drawn from.
+* **The layout of the table.** One line for each column attribute (its name, then the label of every column), a line with the names of the row attributes, a line for each row of the table, and the Totals line. The labels of a row are repeated on every line, not left blank under the first, so each line stands alone and can be sorted or filtered in a spreadsheet. For the two records of the [first example](#pivot) (`rows: ["color"]`, `cols: ["shape"]`) the CSV file is:
+
+```
+shape,circle,triangle,Totals
+color,,,
+blue,1,,1
+red,,1,1
+Totals,1,1,2
+```
+
+* **Numbers, not formatted text.** A cell holds the number the aggregator gives (`1234.5`, not `1,234.5`, and `0.25`, not `25.0%`), so a spreadsheet can add it up. A cell with no records in it is empty.
+* **The totals follow the table.** `rendererOptions: {table: {rowTotals: false, colTotals: false}}` leaves them out of the file as well. The word for them is the `totals` locale string.
+* **CSV.** Comma separated, lines ended with CRLF, fields with a comma, a quote or a line break in quotes, and saved as UTF-8 with a byte order mark so that Excel shows accents and other scripts correctly. Text that begins with `=`, `+`, `-` or `@` (and is not just a number) gets an apostrophe in front of it, because a spreadsheet would otherwise run it as a formula, and the data cannot be trusted.
+* **Excel needs SheetJS.** Load [SheetJS](https://sheetjs.com/) (the file that defines the global `XLSX`, for example `https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js`) and the Excel button appears. It is not bundled with PivotTableXP, and only its writing functions are used. Without it there is no Excel button, only the CSV one. It is looked for each time the table is drawn, so the order of the script tags does not matter. When you use a bundler, assign it yourself: `window.XLSX = XLSX`. The workbook has one sheet, `Pivot`. Text stays text (it is never read as a formula) and numbers are numbers.
+* **The file name.** `exportFileName` is the name without its extension. Characters that file systems refuse (such as `/` and `:`) become `_`. `pivotViewer()` uses the title of the page.
+* **Where they are.** The buttons are real `<button>` elements in the controls, so they are hidden with the controls (`showUI: false`, or the viewer's arrow). Their labels are `CSV` and `Excel`, and their tooltip is the `tipExport` locale string followed by the format.
+* **Not part of the state.** The options are not saved with `storageKey` or by the viewer, and the file is not saved anywhere but the browser's download.
+* **The TSV Export renderer is separate.** It shows tab separated text to copy and paste (see the [export example](examples/mps_export.html)), and does not download anything.
+
 ### `pivotViewer()`
 
 `pivotViewer()` wraps `pivotUI()` to turn a page into a self-contained data viewer. It needs `dist/pivottablexp.viewer.js` and `dist/pivottablexp.viewer.css` (the layout), and looks best with [`pivottablexp.modern.css`](#the-modern-look) ([example](examples/viewer.html)):
@@ -446,9 +481,10 @@ $("#output").pivotViewer(data, {pivotUI: {rows: ["color"], cols: ["shape"]}});
 * `Ctrl/Cmd+S` saves a copy of the page with the current state embedded, in a `<script type="application/json" id="pivotState">` element, so it opens in the same state. Browsers without the File System Access API download the file instead.
 * `Ctrl/Cmd+R` resets to the initial state, `Ctrl/Cmd+H` (or the arrow at the left edge) shows/hides the controls. Remap them with `keys: {save: "s", reset: "r", toggle: "h"}`, or pass `keys: false` to disable them.
 * The table is sized to fit the browser window (`fitToWindow: false` to disable).
+* Buttons download the table as shown, as CSV and (when SheetJS is loaded) Excel, named after the page title. See [Downloading the table as CSV or Excel](#downloading-the-table-as-csv-or-excel). Pass `pivotUI: {exportFormats: []}` to remove them.
 * Values of the form `<a href="https://...">text</a>` are shown as links; only plain `http(s)` links are converted (`linkLabels: false` to disable).
 * `locale: "fr"` is the language of the interface: it is passed on to `pivotUI()` and translates the tooltip of the arrow that shows or hides the controls. Load the matching `pivottablexp.fr.js` first. The default is `"en"`.
-* Other options: `storageKey`, `state` (initial state, defaults to the embedded one) and `fileName`. Options for `pivotUI()` go in `pivotUI`, and the viewer defaults to `sortAttributes`, `autoSortUnusedAttrs`, `menuLimit: 2000` and `value_z_to_a` sorting.
+* Other options: `storageKey`, `state` (initial state, defaults to the embedded one) and `fileName`. Options for `pivotUI()` go in `pivotUI`, and the viewer defaults to `sortAttributes`, `autoSortUnusedAttrs`, `menuLimit: 2000`, `value_z_to_a` sorting and `exportFormats: ["csv", "xlsx"]`.
 
 ## Where is the documentation?
 

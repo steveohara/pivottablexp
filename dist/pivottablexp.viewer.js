@@ -158,6 +158,8 @@
 			autoSortUnusedAttrs: true,
 			unusedAttrsVertical: false,
 			menuLimit: 2e3,
+			exportFormats: ["csv", "xlsx"],
+			exportFileName: document.title || "pivot",
 			...opts.pivotUI,
 			...(_opts$state = opts.state) !== null && _opts$state !== void 0 ? _opts$state : readEmbeddedState(),
 			storageKey: opts.storageKey,

@@ -47,6 +47,7 @@ $.pivotUtilities.locales.da = {
     tipToggleControls: "Vis/skjul kontrollerne",
     tipRowTotals: "Vis kun rækker, hvis totalværdi opfylder udtrykket",
     tipColumnFilter: "Vis kun rækker, hvis værdi i denne kolonne opfylder udtrykket",
+    tipExport: "Download tabellen, som den vises, med de aktuelle filtre",
   },
   aggregators: {
     Antal: tpl.count(t),

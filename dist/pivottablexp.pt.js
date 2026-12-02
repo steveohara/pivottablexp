@@ -74,7 +74,8 @@
 			tipOrderChange: "Clique para alterar a ordem",
 			tipToggleControls: "Mostrar/ocultar os controles",
 			tipRowTotals: "Mostrar apenas as linhas cujo total cumpre a expressão",
-			tipColumnFilter: "Mostrar apenas as linhas cujo valor nesta coluna cumpre a expressão"
+			tipColumnFilter: "Mostrar apenas as linhas cujo valor nesta coluna cumpre a expressão",
+			tipExport: "Baixar a tabela como é mostrada, com os filtros atuais"
 		},
 		aggregators: {
 			Contagem: tpl.count(frFmtInt),

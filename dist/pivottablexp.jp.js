@@ -70,7 +70,8 @@
 			tipOrderChange: "クリックして並べ替えを変更します",
 			tipToggleControls: "コントロールの表示/非表示",
 			tipRowTotals: "合計が式に一致する行のみ表示します",
-			tipColumnFilter: "この列の値が式に一致する行のみ表示します"
+			tipColumnFilter: "この列の値が式に一致する行のみ表示します",
+			tipExport: "現在のフィルターを適用した、表示どおりの表をダウンロードします"
 		},
 		aggregators: {
 			件数: tpl.count(jpFmtInt),

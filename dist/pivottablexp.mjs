@@ -718,6 +718,7 @@ var locales = { en: {
 		tipToggleControls: "Show/hide the controls",
 		tipRowTotals: "Show only the rows whose total passes the expression",
 		tipColumnFilter: "Show only the rows whose value in this column passes the expression",
+		tipExport: "Download the table as it is shown, with the current filters",
 		totals: "Totals",
 		vs: "vs",
 		by: "by"
@@ -1013,6 +1014,119 @@ function clearSavedState(key) {
 	} catch (e) {
 		logError$1(e);
 	}
+}
+// src/export.ts
+var XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+var CSV_TYPE = "text/csv;charset=utf-8";
+/** SheetJS, if the page loaded it. Looked up each time, so the order of the script tags does not matter. */
+function getXlsx() {
+	var _lib$utils;
+	const lib = typeof window === "undefined" ? void 0 : window.XLSX;
+	return lib && typeof lib.write === "function" && typeof ((_lib$utils = lib.utils) === null || _lib$utils === void 0 ? void 0 : _lib$utils.aoa_to_sheet) === "function" ? lib : null;
+}
+/** A value as it goes into the file: empty for nothing, and for a number that is not a number */
+function cellValue(value) {
+	if (value == null) return "";
+	if (typeof value === "number" && !Number.isFinite(value)) return "";
+	return value;
+}
+/**
+* The table as rows of cells, laid out as it is on the screen: a line for each column attribute (its
+* name, then the label of every column), a line of row attribute names, a line for each row of the
+* table (its labels, then its values and its total) and the totals line. Row labels are repeated on every
+* line, not left blank under the first, so each line stands alone. Values are the numbers the
+* aggregators give, not the text they are formatted as.
+*/
+function pivotGrid(pivotData, opts = {}) {
+	const { rowAttrs, colAttrs } = pivotData;
+	const { rowTotals = true, colTotals = true, totalsLabel = "Totals" } = opts;
+	const rowKeys = pivotData.getRowKeys();
+	const colKeys = pivotData.getColKeys();
+	const showRowTotals = rowTotals || colAttrs.length === 0;
+	const showColTotals = colTotals || rowAttrs.length === 0;
+	const left = Math.max(rowAttrs.length, 1);
+	const value = (rowKey, colKey) => cellValue(pivotData.getAggregator(rowKey, colKey).value());
+	const grid = [];
+	colAttrs.forEach((attr, j) => {
+		var _colKey$j;
+		const line = Array(left).fill("");
+		line[left - 1] = attr;
+		for (const colKey of colKeys) line.push((_colKey$j = colKey[j]) !== null && _colKey$j !== void 0 ? _colKey$j : "");
+		if (showRowTotals) line.push(j === 0 ? totalsLabel : "");
+		grid.push(line);
+	});
+	if (rowAttrs.length > 0) {
+		const line = [...rowAttrs];
+		for (let i = 0; i < colKeys.length; i++) line.push("");
+		if (showRowTotals) line.push(colAttrs.length === 0 ? totalsLabel : "");
+		grid.push(line);
+	}
+	for (const rowKey of rowKeys) {
+		const line = [...rowKey];
+		for (const colKey of colKeys) line.push(value(rowKey, colKey));
+		if (showRowTotals) line.push(value(rowKey, []));
+		grid.push(line);
+	}
+	if (showColTotals) {
+		const line = Array(left).fill("");
+		line[0] = totalsLabel;
+		for (const colKey of colKeys) line.push(value([], colKey));
+		if (showRowTotals) line.push(value([], []));
+		grid.push(line);
+	}
+	return grid;
+}
+var formulaStart = /^[=+\-@\t\r]/;
+var plainNumber = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
+function csvField(value) {
+	if (typeof value === "number") return String(value);
+	let text = String(value);
+	if (typeof value === "string" && formulaStart.test(text) && !plainNumber.test(text)) text = "'" + text;
+	return /[",\r\n]/.test(text) ? "\"" + text.replace(/"/g, "\"\"") + "\"" : text;
+}
+/**
+* The grid as CSV text (RFC 4180: comma separated, CRLF line ends, fields with a comma, quote or line
+* break in quotes). A text that a spreadsheet would run as a formula gets an apostrophe in front of it.
+*/
+function toCsv(grid) {
+	return grid.map((line) => line.map(csvField).join(",") + "\r\n").join("");
+}
+/** The grid as an .xlsx workbook with one sheet. Text stays text, numbers are numbers. */
+function toXlsx(grid, lib, sheetName = "Pivot") {
+	const rows = grid.map((line) => line.map((v) => v === "" ? null : v));
+	const book = lib.utils.book_new();
+	lib.utils.book_append_sheet(book, lib.utils.aoa_to_sheet(rows), sheetName);
+	return new Blob([lib.write(book, {
+		bookType: "xlsx",
+		type: "array"
+	})], { type: XLSX_TYPE });
+}
+/** A file name with nothing in it that a file system or a browser would refuse */
+function safeFileName(name) {
+	return Array.from(name !== null && name !== void 0 ? name : "", (c) => c.charCodeAt(0) < 32 ? "_" : c).join("").replace(/[\\/:*?"<>|]/g, "_").replace(/^[\s.]+|[\s.]+$/g, "") || "pivot";
+}
+function download(blob, fileName) {
+	const url = URL.createObjectURL(blob);
+	const link = document.createElement("a");
+	link.href = url;
+	link.download = fileName;
+	document.body.appendChild(link);
+	link.click();
+	link.remove();
+	setTimeout(() => URL.revokeObjectURL(url), 1e3);
+}
+/**
+* Saves the grid as a download, named fileName with the extension of the format. Returns false (and
+* saves nothing) for an Excel file when SheetJS is not loaded.
+*/
+function exportGrid(grid, format, fileName) {
+	const name = safeFileName(fileName);
+	if (format === "xlsx") {
+		const lib = getXlsx();
+		if (!lib) return false;
+		download(toXlsx(grid, lib), name + ".xlsx");
+	} else download(new Blob(["﻿", toCsv(grid)], { type: CSV_TYPE }), name + ".csv");
+	return true;
 }
 // src/expression.ts
 /** Thrown for an expression that cannot be read. The message says what is wrong and where. */
@@ -1777,6 +1891,8 @@ function pivotUI(el, input, inputOpts, overwrite = false, locale = "en") {
 		autoSortUnusedAttrs: false,
 		sortAttributes: false,
 		storageKey: null,
+		exportFormats: [],
+		exportFileName: "pivot",
 		onRefresh: null,
 		showUI: true,
 		filter: () => true,
@@ -1818,6 +1934,7 @@ function pivotUI(el, input, inputOpts, overwrite = false, locale = "en") {
 		const expressions = readExpressions(opts, attrValues);
 		let rowTotals = readRowTotals(opts);
 		const columnFilters = readColumnExpressions(opts);
+		let shownData = null;
 		let shownColKeys = [];
 		let refocusColumn = null;
 		let refocusTotals = false;
@@ -1927,6 +2044,36 @@ function pivotUI(el, input, inputOpts, overwrite = false, locale = "en") {
 				}
 			}, fromKeyboard(e));
 		});
+		const exportButtons = /* @__PURE__ */ new Map();
+		for (const format of new Set(opts.exportFormats)) {
+			if (format !== "csv" && format !== "xlsx") continue;
+			const label = format === "csv" ? "CSV" : "Excel";
+			const name = `${opts.localeStrings.tipExport}: ${label}`;
+			exportButtons.set(format, $("<button>").attr({
+				type: "button",
+				title: name,
+				"aria-label": name
+			}).addClass("pvtExportButton").text(label).on("click", () => {
+				var _opts$rendererOptions, _opts$rendererOptions2;
+				if (!shownData) return;
+				const { rowTotals: withRowTotals, colTotals: withColTotals } = (_opts$rendererOptions = (_opts$rendererOptions2 = opts.rendererOptions) === null || _opts$rendererOptions2 === void 0 ? void 0 : _opts$rendererOptions2.table) !== null && _opts$rendererOptions !== void 0 ? _opts$rendererOptions : {};
+				exportGrid(pivotGrid(shownData, {
+					rowTotals: withRowTotals,
+					colTotals: withColTotals,
+					totalsLabel: totalsName
+				}), format, opts.exportFileName);
+			}));
+		}
+		const updateExportButtons = () => {
+			var _exportButtons$get;
+			return (_exportButtons$get = exportButtons.get("xlsx")) === null || _exportButtons$get === void 0 ? void 0 : _exportButtons$get.prop("hidden", !getXlsx());
+		};
+		if (exportButtons.size > 0) {
+			const exportBar = $("<div>").addClass("pvtExport");
+			for (const button of exportButtons.values()) exportBar.append(button);
+			rendererControl.append(exportBar);
+			updateExportButtons();
+		}
 		const decorateColumns = () => {
 			const leaves = pivotTable.find("th.pvtColLeaf");
 			if (!opts.showUI || shownColKeys.length === 0 || leaves.length !== shownColKeys.length) return;
@@ -2016,7 +2163,9 @@ function pivotUI(el, input, inputOpts, overwrite = false, locale = "en") {
 			subopts.aggregator = opts.aggregators[aggregatorName](vals);
 			const draw = opts.renderers[renderer.val()];
 			shownColKeys = [];
+			shownData = null;
 			subopts.renderer = (pivotData, rendererOptions) => {
+				shownData = pivotData;
 				if (opts.showUI && pivotData.colAttrs.length > 0) shownColKeys = [...pivotData.getColKeys()];
 				return draw(pivotData, rendererOptions);
 			};
@@ -2079,6 +2228,7 @@ function pivotUI(el, input, inputOpts, overwrite = false, locale = "en") {
 				}
 			}
 			pivotTable.pivot(materializedInput, subopts);
+			updateExportButtons();
 			decorateColumns();
 			decorateTotals();
 			refocusColumn = null;
